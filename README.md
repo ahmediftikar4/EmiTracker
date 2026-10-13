@@ -1,0 +1,110 @@
+# EMI Tracker
+
+*Made by [ifSite Consulting](https://ifsite.in/en).*
+
+An Android app to keep track of all your EMIs: credit-card EMIs, consumer loans, home and car loans.
+For each loan it builds a month-wise schedule split into principal, interest, GST and fees.
+
+<p>
+<img src="docs/home.png" width="240">
+<img src="docs/share-image.png" width="240">
+<img src="docs/about.png" width="240">
+</p>
+
+## Features
+
+- **Add any number of loans.** Enter the amount, tenure and first EMI date, then either:
+  - the **interest rate**, and the EMI is calculated, or
+  - the **monthly EMI** from your statement, and the interest rate is worked out from it.
+    Switching between the two carries the calculated value across.
+- **GST on interest** (18% by default, can be switched off), as charged on credit-card and shopping EMIs.
+- **Processing fee** as ₹ or %, plus GST on the fee, charged in month 1.
+- **Other monthly charges**, such as loan insurance or a platform fee.
+- **Month-by-month schedule**, grouped by Indian financial year with yearly principal and interest
+  totals (useful for Section 24 / 80C). Tap a month to see the exact split down to the paisa.
+- **Cost breakdown**: total interest, total GST, fees, total payable, and an **effective rate**
+  (the true annual cost once GST and fees are included).
+- **Mark EMIs paid or unpaid**: use the "Mark paid" button on a loan card or the detail screen, or tap any
+  month in the schedule. Each change asks for confirmation. When marking an EMI paid, the dialog offers
+  to mark earlier unpaid EMIs too, and a paid EMI can be moved back to unpaid.
+- **Overdue tracking**: an unpaid EMI past its due date is flagged as overdue in the schedule, on its
+  loan card and in the home summary.
+- **Share EMI details as an image**: tap the share icon on a loan card or the detail screen (next unpaid EMI),
+  or "Share" on any month in the schedule. The image is a dark card with the loan amount, outstanding
+  principal, what's left to pay, EMIs paid out of total, and that EMI's due date and full breakdown
+  (principal, interest, GST, fees). When more is owed than the EMI being shared, it adds **Total due now**, or
+  **Total to pay by <date>** when that includes an EMI that isn't due yet; the box is red if anything is
+  overdue, amber otherwise. It's sent
+  with a short text caption through WhatsApp, SMS or any app, so a friend or family member can pay on time.
+- **About screen** (ⓘ on the home screen): app version, who makes it (ifSite Consulting, with links to
+  ifsite.in and hello@ifsite.in) and how your data is stored.
+- **Loans that started in the past**: when saving one, the app asks whether the EMIs already due were paid.
+- **Home summary**: this month's total, what's still to pay, any overdue amount, outstanding principal,
+  and what's left to pay overall.
+- Light and dark theme. Data is saved on the phone (`files/loans.json`); there is no account and the app has
+  no internet permission. Android's own device backup may include the file.
+
+## How the maths works
+
+`domain/LoanCalculator.kt` holds all the calculation code and has no Android dependencies.
+
+| Item | Formula |
+|---|---|
+| EMI | `P·r·(1+r)^n / ((1+r)^n − 1)`, `r = annual rate / 12 / 100`, rounded to paise |
+| Rate from EMI | Solves the EMI formula for `r` by bisection |
+| Monthly interest | `outstanding × r`, rounded to paise. Principal part = EMI − interest |
+| GST on interest | `interest × GST%`, every month (if enabled) |
+| Processing fee | `₹` amount or `% × principal`, plus `fee × GST%`, both added to month 1 |
+| Last EMI | Adjusted so the balance ends at exactly ₹0 (same as banks do) |
+| Effective rate | IRR of the real monthly outflows (EMI + GST + fees), annualised |
+
+The EMI you type in is **principal + interest only**. GST is added on top, which is how card issuers bill it.
+
+## Building
+
+Open the folder in Android Studio and press Run. From the command line:
+
+```bash
+./gradlew testDebugUnitTest assembleDebug
+```
+
+The APK is written to `app/build/outputs/apk/debug/app-debug.apk`.
+
+For real use and for judging smoothness, use the **release** build. Debug builds of Compose apps run
+much slower, so animations stutter there.
+
+```bash
+./gradlew assembleRelease
+```
+
+- R8 shrinks and optimizes the code, taking the APK from about 12 MB to 1.7 MB.
+- `app/src/main/baseline-prof.txt` makes Android compile the app's code ahead of time at install.
+- For testing, the release build is signed with the local debug key. Before publishing, set up your
+  own upload key (Build > Generate Signed App Bundle); Google Play rejects the debug key.
+
+Motion is defined in `ui/theme/Motion.kt`:
+- Screen changes use a 400 ms shared-axis slide and fade with Material emphasized easing. Going back
+  plays it in reverse, whether from the on-screen arrow, the back gesture or the back button (they
+  share one back action, see `ui/EmiApp.kt`). On the home screen, back closes the app as usual.
+- Schedule rows open and close on springs.
+
+Stack: Kotlin 2.4, Jetpack Compose (Material 3), Navigation Compose, kotlinx.serialization.
+AGP 9.4, compileSdk 37, minSdk 26 (Android 8.0+). Application id `in.ifsite.emitracker`.
+
+## Project layout
+
+```
+app/src/main/java/com/emitracker/
+  domain/      Loan model, LoanCalculator (EMI, rate solve, schedule, IRR), Money/Date formatting
+  data/        LoanRepository: JSON file storage, written atomically
+  ui/home/     Loan list + this month's summary
+  ui/detail/   Overview, cost breakdown, progress, month-wise schedule
+  ui/edit/     Add/edit form with live calculation (LoanForm holds parsing + validation)
+  ui/share/    Share image (EmiShareCard), its caption and "Total due now" logic, and the share screen
+  ui/about/    About screen
+  ui/components/  Shared pieces: amount rows, paid/unpaid dialogs, the ifSite badge and footer
+  ui/Brand.kt  App and maker details (name, links, colours) used across the app
+app/src/main/res/font/  Space Grotesk (Bold, Medium) for the ifSite badge; licensed under the SIL Open
+                        Font License 1.1, see app/src/main/assets/licenses/SpaceGrotesk-OFL.txt
+app/src/test/  Unit tests for the calculator, paid/overdue tracking, formatting, form validation and share captions
+```

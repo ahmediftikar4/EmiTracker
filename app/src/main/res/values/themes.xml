@@ -1,0 +1,7 @@
+<resources>
+    <!-- The window background matches the Compose background so nothing light shows through
+         during screen transitions or at launch. -->
+    <style name="Theme.EmiTracker" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/window_background</item>
+    </style>
+</resources>
