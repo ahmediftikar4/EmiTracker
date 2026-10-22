@@ -15,8 +15,10 @@ android {
         applicationId = "in.ifsite.emitracker"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        // Bump with every release: versionCode +1 each time; versionName is major.minor.patch
+        // (minor for new features, patch for fixes). 1.1.0: People, other dues, person sharing.
+        versionCode = 2
+        versionName = "1.1.0"
     }
 
     buildTypes {

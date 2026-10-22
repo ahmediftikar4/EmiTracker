@@ -1,0 +1,377 @@
+package com.emitracker.ui.people
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.emitracker.domain.Borrowing
+import com.emitracker.domain.Dates
+import com.emitracker.domain.LoanPlan
+import com.emitracker.domain.Money
+import com.emitracker.domain.Person
+import com.emitracker.domain.monthDue
+import com.emitracker.domain.parseBorrowedAmount
+import com.emitracker.ui.components.PaidRequest
+import com.emitracker.ui.components.PaidRequestDialog
+import com.emitracker.ui.edit.DateField
+import com.emitracker.ui.edit.MILLIS_PER_DAY
+import com.emitracker.ui.home.LoanList
+import com.emitracker.ui.home.SectionLabel
+import com.emitracker.ui.theme.Numeric
+import java.time.LocalDate
+import java.time.YearMonth
+import java.util.UUID
+
+/**
+ * One person's page: a summary card that includes their personal borrowings, then their loans
+ * (the same cards as the Loans tab), then the borrowings themselves.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PersonLoansScreen(
+    person: Person,
+    plans: List<LoanPlan>,
+    today: LocalDate,
+    onBack: () -> Unit,
+    onOpenLoan: (String) -> Unit,
+    onSetPaid: (loanId: String, numbers: Set<Int>, paid: Boolean) -> Unit,
+    onShare: (loanId: String) -> Unit,
+    onSaveBorrowing: (Borrowing) -> Unit,
+    onDeleteBorrowing: (String) -> Unit,
+    onSharePerson: () -> Unit,
+) {
+    var paidRequest by remember { mutableStateOf<PaidRequest?>(null) }
+    var adding by rememberSaveable { mutableStateOf(false) }
+    var editingId by rememberSaveable { mutableStateOf<String?>(null) }
+    // Latest first; entries on the same day in the order they were added.
+    val borrowings = remember(person.borrowings) {
+        person.borrowings.sortedWith(compareByDescending<Borrowing> { it.epochDay }.thenByDescending { it.createdAt })
+    }
+    val due = remember(plans, person.borrowings, today) { monthDue(plans, person.borrowings, today) }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(person.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                actions = {
+                    if (plans.isNotEmpty() || borrowings.isNotEmpty()) {
+                        IconButton(onClick = onSharePerson) {
+                            Icon(Icons.Default.Share, contentDescription = "Share ${person.name}'s monthly summary")
+                        }
+                    }
+                },
+            )
+        },
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = { adding = true },
+                icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                text = { Text("Add due") },
+            )
+        },
+    ) { padding ->
+        if (plans.isEmpty() && borrowings.isEmpty()) {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .padding(32.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Icon(Icons.Default.Person, contentDescription = null, modifier = Modifier.size(56.dp), tint = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.height(16.dp))
+                Text("Nothing for ${person.name} yet", style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Add money they owe you with Add due. To attach a loan, open it, tap edit, " +
+                        "and choose ${person.name} under Person.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        } else {
+            LoanList(
+                plans = plans,
+                today = today,
+                onOpenLoan = onOpenLoan,
+                onMarkPaid = { plan, installment -> paidRequest = PaidRequest(plan.loan.id, installment.number, true) },
+                onShare = onShare,
+                onAbout = null,
+                padding = padding,
+                borrowedTotal = person.borrowedTotal,
+                monthDue = due,
+                moreItems = {
+                    if (borrowings.isNotEmpty()) {
+                        item(key = "borrowings", contentType = "label") {
+                            SectionLabel("Other dues · ${borrowings.size}", Modifier.animateItem())
+                        }
+                        items(borrowings, key = { it.id }, contentType = { "borrowing" }) { borrowing ->
+                            BorrowingCard(borrowing, today, onClick = { editingId = borrowing.id }, modifier = Modifier.animateItem())
+                        }
+                    }
+                },
+            )
+        }
+    }
+
+    val editing = person.borrowings.firstOrNull { it.id == editingId }
+    if (adding || editing != null) {
+        BorrowingDialog(
+            existing = editing,
+            today = today,
+            onSave = {
+                onSaveBorrowing(it)
+                adding = false
+                editingId = null
+            },
+            onDelete = {
+                editing?.let { onDeleteBorrowing(it.id) }
+                editingId = null
+            },
+            onDismiss = {
+                adding = false
+                editingId = null
+            },
+        )
+    }
+
+    val pending = paidRequest
+    val pendingPlan = plans.firstOrNull { it.loan.id == pending?.loanId }
+    if (pending != null && pendingPlan != null) {
+        PaidRequestDialog(
+            plan = pendingPlan,
+            request = pending,
+            today = today,
+            onConfirm = { numbers, paid ->
+                onSetPaid(pending.loanId, numbers, paid)
+                paidRequest = null
+            },
+            onDismiss = { paidRequest = null },
+        )
+    }
+}
+
+@Composable
+private fun BorrowingCard(borrowing: Borrowing, today: LocalDate, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val due = borrowing.dueDate
+    ElevatedCard(onClick = onClick, modifier = modifier.fillMaxWidth()) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(borrowing.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(
+                    "Borrowed ${Dates.day(borrowing.date)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (due != null) {
+                    val thisMonth = YearMonth.from(due) == YearMonth.from(today)
+                    Text(
+                        if (thisMonth) "Due ${Dates.day(due)} · this month" else "Due ${Dates.day(due)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (thisMonth) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            Text(Money.inr(borrowing.amount), style = MaterialTheme.typography.titleMedium.merge(Numeric))
+        }
+    }
+}
+
+/** Add a borrowing, or (with [existing]) change or delete one. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BorrowingDialog(
+    existing: Borrowing?,
+    today: LocalDate,
+    onSave: (Borrowing) -> Unit,
+    onDelete: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var name by rememberSaveable { mutableStateOf(existing?.name.orEmpty()) }
+    var amount by rememberSaveable { mutableStateOf(existing?.amount?.let(::amountText).orEmpty()) }
+    var epochDay by rememberSaveable { mutableLongStateOf(existing?.epochDay ?: today.toEpochDay()) }
+    var dueEpochDay by rememberSaveable { mutableStateOf(existing?.dueEpochDay) }
+    var pickDate by rememberSaveable { mutableStateOf(false) }
+    var pickDue by rememberSaveable { mutableStateOf(false) }
+    var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    val cleanName = name.trim()
+    val value = parseBorrowedAmount(amount)
+    val canSave = cleanName.isNotEmpty() && value != null
+
+    fun save() {
+        if (value == null || cleanName.isEmpty()) return
+        onSave(
+            Borrowing(
+                id = existing?.id ?: UUID.randomUUID().toString(),
+                name = cleanName,
+                epochDay = epochDay,
+                amount = value,
+                createdAt = existing?.createdAt ?: System.currentTimeMillis(),
+                dueEpochDay = dueEpochDay,
+            ),
+        )
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (existing == null) "Add other due" else "Edit other due") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it.take(60) },
+                    label = { Text("Name") },
+                    placeholder = { Text("What it was for") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = amount,
+                    onValueChange = { text -> amount = text.filter { it.isDigit() || it == '.' || it == ',' }.take(15) },
+                    label = { Text("Amount") },
+                    prefix = { Text("₹") },
+                    singleLine = true,
+                    isError = amount.isNotBlank() && value == null,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { save() }),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                DateField("Borrowed on", LocalDate.ofEpochDay(epochDay), onClick = { pickDate = true })
+                DateField(
+                    "Due on (optional)",
+                    dueEpochDay?.let(LocalDate::ofEpochDay),
+                    onClick = { pickDue = true },
+                    emptyText = "No due date",
+                )
+                if (existing != null) {
+                    TextButton(
+                        onClick = { confirmDelete = true },
+                        modifier = Modifier.align(Alignment.Start),
+                    ) {
+                        Icon(Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Delete", color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = ::save, enabled = canSave) { Text(if (existing == null) "Add" else "Save") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+
+    if (pickDate) {
+        val state = rememberDatePickerState(initialSelectedDateMillis = epochDay * MILLIS_PER_DAY)
+        DatePickerDialog(
+            onDismissRequest = { pickDate = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    state.selectedDateMillis?.let { epochDay = Math.floorDiv(it, MILLIS_PER_DAY) }
+                    pickDate = false
+                }) { Text("OK") }
+            },
+            dismissButton = { TextButton(onClick = { pickDate = false }) { Text("Cancel") } },
+        ) {
+            DatePicker(state = state)
+        }
+    }
+
+    if (pickDue) {
+        // Starts on the borrowed day's month when no due date is set yet.
+        val state = rememberDatePickerState(initialSelectedDateMillis = (dueEpochDay ?: epochDay) * MILLIS_PER_DAY)
+        DatePickerDialog(
+            onDismissRequest = { pickDue = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    state.selectedDateMillis?.let { dueEpochDay = Math.floorDiv(it, MILLIS_PER_DAY) }
+                    pickDue = false
+                }) { Text("OK") }
+            },
+            dismissButton = {
+                Row {
+                    if (dueEpochDay != null) {
+                        TextButton(onClick = {
+                            dueEpochDay = null
+                            pickDue = false
+                        }) { Text("No due date") }
+                    }
+                    TextButton(onClick = { pickDue = false }) { Text("Cancel") }
+                }
+            },
+        ) {
+            DatePicker(state = state)
+        }
+    }
+
+    if (confirmDelete && existing != null) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            icon = { Icon(Icons.Default.Delete, contentDescription = null) },
+            title = { Text("Delete this due?") },
+            text = { Text("${existing.name} · ${Money.inr(existing.amount)} on ${Dates.day(existing.date)} will be removed.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDelete = false
+                    onDelete()
+                }) { Text("Delete") }
+            },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+        )
+    }
+}
+
+/** An amount as it is typed back into the field: no trailing ".0", no grouping. */
+private fun amountText(value: Double): String =
+    if (value % 1.0 == 0.0) value.toLong().toString() else value.toBigDecimal().stripTrailingZeros().toPlainString()

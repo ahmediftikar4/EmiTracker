@@ -26,6 +26,8 @@ data class LoanForm(
     val fee: String = "",
     val feeIsPercent: Boolean = false,
     val monthlyCharge: String = "",
+    /** The person the loan is for; null keeps it unattached. */
+    val personId: String? = null,
 ) {
     val firstEmiDate: LocalDate get() = LocalDate.ofEpochDay(firstEmiEpochDay)
 
@@ -47,6 +49,7 @@ data class LoanForm(
                 fee = loan.processingFee.toInputOrBlank(),
                 feeIsPercent = loan.processingFeeIsPercent,
                 monthlyCharge = loan.monthlyCharge.toInputOrBlank(),
+                personId = loan.personId,
             )
         }
 
@@ -132,6 +135,7 @@ fun LoanForm.toLoan(id: String, createdAt: Long, requireName: Boolean = true): L
         processingFeeIsPercent = feeIsPercent,
         monthlyCharge = monthlyCharge.optionalAmount()!!,
         createdAt = createdAt,
+        personId = personId,
     )
 }
 

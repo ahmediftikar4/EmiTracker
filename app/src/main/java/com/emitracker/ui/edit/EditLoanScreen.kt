@@ -23,6 +23,11 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -57,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import com.emitracker.domain.Dates
 import com.emitracker.domain.InputMode
 import com.emitracker.domain.Loan
+import com.emitracker.domain.Person
 import com.emitracker.domain.LoanCalculator
 import com.emitracker.domain.LoanPlan
 import com.emitracker.domain.Money
@@ -67,7 +73,7 @@ import com.emitracker.ui.theme.Numeric
 import java.time.LocalDate
 import java.util.UUID
 
-private const val MILLIS_PER_DAY = 86_400_000L
+internal const val MILLIS_PER_DAY = 86_400_000L
 private val DECIMAL = Regex("""^\d{0,12}(\.\d{0,4})?$""")
 private val INTEGER = Regex("""^\d{0,3}$""")
 
@@ -78,6 +84,8 @@ fun EditLoanScreen(
     onBack: () -> Unit,
     onSave: (Loan) -> Unit,
     today: LocalDate = LocalDate.now(),
+    /** People the loan can be attached to (from the People tab). */
+    people: List<Person> = emptyList(),
 ) {
     var form by rememberSaveable(existing?.id, stateSaver = LoanForm.Saver) {
         mutableStateOf(LoanForm.from(existing, today))
@@ -169,6 +177,11 @@ fun EditLoanScreen(
                     imeAction = ImeAction.Next,
                 ),
                 modifier = Modifier.fillMaxWidth(),
+            )
+            PersonPicker(
+                people = people,
+                selectedId = form.personId,
+                onSelect = { form = form.copy(personId = it) },
             )
             NumberField(
                 value = form.principal,
@@ -426,10 +439,18 @@ private fun NumberField(
 }
 
 @Composable
-private fun DateField(label: String, date: LocalDate, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun DateField(
+    label: String,
+    date: LocalDate?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    /** Shown when [date] is null. */
+    emptyText: String = "",
+) {
+    val text = date?.let(Dates::day) ?: emptyText
     Box(modifier) {
         OutlinedTextField(
-            value = Dates.day(date),
+            value = text,
             onValueChange = {},
             readOnly = true,
             label = { Text(label) },
@@ -445,7 +466,7 @@ private fun DateField(label: String, date: LocalDate, onClick: () -> Unit, modif
             Modifier
                 .matchParentSize()
                 .clickable(onClickLabel = "Change date", role = Role.Button, onClick = onClick)
-                .semantics { contentDescription = "$label ${Dates.day(date)}" },
+                .semantics { contentDescription = "$label $text" },
         )
     }
 }
@@ -465,5 +486,50 @@ private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onCheck
         }
         Spacer(Modifier.width(12.dp))
         Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+/**
+ * Who the loan is for: "Not attached" (the default) or anyone from the People tab. A person who has
+ * since been deleted shows as not attached.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PersonPicker(people: List<Person>, selectedId: String?, onSelect: (String?) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val selected = people.firstOrNull { it.id == selectedId }
+    ExposedDropdownMenuBox(expanded = open, onExpandedChange = { open = it }) {
+        OutlinedTextField(
+            value = selected?.name ?: "Not attached",
+            onValueChange = {},
+            readOnly = true,
+            label = { Text("Person (optional)") },
+            leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = open) },
+            supportingText = if (people.isEmpty()) ({ Text("Add people in the People tab to attach loans to them") }) else null,
+            singleLine = true,
+            modifier = Modifier
+                .fillMaxWidth()
+                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+        )
+        ExposedDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text("Not attached") },
+                onClick = {
+                    onSelect(null)
+                    open = false
+                },
+            )
+            people.forEach { person ->
+                DropdownMenuItem(
+                    text = { Text(person.name) },
+                    leadingIcon = { Icon(Icons.Default.Person, contentDescription = null) },
+                    onClick = {
+                        onSelect(person.id)
+                        open = false
+                    },
+                )
+            }
+        }
     }
 }

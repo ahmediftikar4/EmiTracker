@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -21,6 +23,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Card
@@ -36,6 +39,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -58,6 +62,7 @@ import com.emitracker.domain.Installment
 import com.emitracker.domain.LoanPlan
 import com.emitracker.domain.LoanProgress
 import com.emitracker.domain.Money
+import com.emitracker.domain.MonthDue
 import com.emitracker.ui.Brand
 import com.emitracker.ui.components.MadeByFooter
 import com.emitracker.ui.components.PaidRequest
@@ -81,11 +86,15 @@ fun HomeScreen(
     onSetPaid: (loanId: String, numbers: Set<Int>, paid: Boolean) -> Unit,
     onShare: (loanId: String) -> Unit,
     onAbout: () -> Unit,
+    /** Person id -> name, to label each loan card. */
+    personNames: Map<String, String> = emptyMap(),
+    contentInsets: WindowInsets = ScaffoldDefaults.contentWindowInsets,
 ) {
     var paidRequest by remember { mutableStateOf<PaidRequest?>(null) }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        contentWindowInsets = contentInsets,
         topBar = {
             TopAppBar(
                 title = { Text(Brand.APP_NAME) },
@@ -120,6 +129,7 @@ fun HomeScreen(
                 onShare = onShare,
                 onAbout = onAbout,
                 padding = padding,
+                personNames = personNames,
             )
         }
     }
@@ -140,15 +150,24 @@ fun HomeScreen(
     }
 }
 
+/**
+ * Summary card, then active and completed loan cards. Also used for one person's page, which
+ * passes their [borrowedTotal] and [monthDue] for the summary card and adds its own rows with
+ * [moreItems].
+ */
 @Composable
-private fun LoanList(
+internal fun LoanList(
     plans: List<LoanPlan>,
     today: LocalDate,
     onOpenLoan: (String) -> Unit,
     onMarkPaid: (LoanPlan, Installment) -> Unit,
     onShare: (String) -> Unit,
-    onAbout: () -> Unit,
+    onAbout: (() -> Unit)?,
     padding: PaddingValues,
+    personNames: Map<String, String> = emptyMap(),
+    borrowedTotal: Double? = null,
+    monthDue: MonthDue? = null,
+    moreItems: LazyListScope.() -> Unit = {},
 ) {
     // Computed once per data change, not on every recomposition.
     val (active, closed) = remember(plans, today) {
@@ -164,7 +183,7 @@ private fun LoanList(
         ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item(key = "summary", contentType = "summary") { SummaryCard(plans, today) }
+        item(key = "summary", contentType = "summary") { SummaryCard(plans, today, borrowedTotal, monthDue) }
         if (active.isNotEmpty()) {
             item(key = "active", contentType = "label") { SectionLabel("Active · ${active.size}", Modifier.animateItem()) }
             items(active, key = { it.first.loan.id }, contentType = { "loan" }) { (plan, progress) ->
@@ -172,6 +191,7 @@ private fun LoanList(
                     plan,
                     progress,
                     today,
+                    personName = plan.loan.personId?.let(personNames::get),
                     modifier = Modifier.animateItem(),
                     onClick = { onOpenLoan(plan.loan.id) },
                     onMarkPaid = { onMarkPaid(plan, it) },
@@ -186,6 +206,7 @@ private fun LoanList(
                     plan,
                     progress,
                     today,
+                    personName = plan.loan.personId?.let(personNames::get),
                     modifier = Modifier.animateItem(),
                     onClick = { onOpenLoan(plan.loan.id) },
                     onMarkPaid = { onMarkPaid(plan, it) },
@@ -193,12 +214,24 @@ private fun LoanList(
                 )
             }
         }
-        item(key = "footer", contentType = "footer") { MadeByFooter(onClick = onAbout, modifier = Modifier.animateItem()) }
+        moreItems()
+        if (onAbout != null) {
+            item(key = "footer", contentType = "footer") { MadeByFooter(onClick = onAbout, modifier = Modifier.animateItem()) }
+        }
     }
 }
 
 @Composable
-private fun SummaryCard(plans: List<LoanPlan>, today: LocalDate) {
+private fun SummaryCard(
+    plans: List<LoanPlan>,
+    today: LocalDate,
+    borrowedTotal: Double? = null,
+    monthDue: MonthDue? = null,
+) {
+    if (plans.isEmpty() && borrowedTotal != null) {
+        BorrowingsSummaryCard(borrowedTotal, monthDue)
+        return
+    }
     val summary = remember(plans, today) { MonthSummary.of(plans, today) }
     val dueThisMonth = summary.dueThisMonth
     val unpaidThisMonth = summary.unpaidThisMonth
@@ -248,6 +281,10 @@ private fun SummaryCard(plans: List<LoanPlan>, today: LocalDate) {
                     }
                 }
             }
+            if (monthDue != null && monthDue.borrowings.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                MonthTotalBox(monthDue)
+            }
             Spacer(Modifier.height(16.dp))
             HorizontalDivider(color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.15f))
             Spacer(Modifier.height(12.dp))
@@ -265,6 +302,79 @@ private fun SummaryCard(plans: List<LoanPlan>, today: LocalDate) {
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
             }
+            if (borrowedTotal != null && borrowedTotal > 0) {
+                Spacer(Modifier.height(12.dp))
+                Row {
+                    Stat(
+                        "Other dues",
+                        Money.inr(borrowedTotal, decimals = 0),
+                        Modifier.weight(1f),
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                    Stat(
+                        "Total with loans",
+                        Money.inr(remaining + borrowedTotal, decimals = 0),
+                        Modifier.weight(1f),
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** The top card for someone with other dues (personal borrowings) but no loans. */
+@Composable
+private fun BorrowingsSummaryCard(borrowedTotal: Double, monthDue: MonthDue?) {
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        ),
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(20.dp),
+        ) {
+            Text("Other dues", style = MaterialTheme.typography.labelLarge)
+            Text(Money.inr(borrowedTotal), style = MaterialTheme.typography.headlineMedium.merge(MoneyLarge))
+            Text(
+                if (borrowedTotal > 0) "In total, across every entry below" else "No other dues yet",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            if (monthDue != null && monthDue.borrowings.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                MonthTotalBox(monthDue)
+            }
+        }
+    }
+}
+
+/** "To pay in October": this month's EMIs plus the other dues (borrowings) due this month. */
+@Composable
+private fun MonthTotalBox(due: MonthDue) {
+    val monthName = due.month.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
+    Surface(
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.35f),
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("To pay in $monthName", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(
+                    if (due.emiToPay > 0) {
+                        "EMIs ${Money.inr(due.emiToPay)} + other dues ${Money.inr(due.borrowingsDue)}"
+                    } else {
+                        "${plural(due.borrowings.size, "other due")} this month"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Text(Money.inr(due.total), style = MaterialTheme.typography.titleLarge.merge(Numeric), fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -298,7 +408,7 @@ private class MonthSummary(
 }
 
 @Composable
-private fun SectionLabel(text: String, modifier: Modifier = Modifier) {
+internal fun SectionLabel(text: String, modifier: Modifier = Modifier) {
     Text(
         text,
         style = MaterialTheme.typography.titleSmall,
@@ -312,6 +422,7 @@ private fun LoanCard(
     plan: LoanPlan,
     progress: LoanProgress,
     today: LocalDate,
+    personName: String?,
     onClick: () -> Unit,
     onMarkPaid: (Installment) -> Unit,
     onShare: () -> Unit,
@@ -331,6 +442,24 @@ private fun LoanCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    if (personName != null) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 2.dp)) {
+                            Icon(
+                                Icons.Default.Person,
+                                contentDescription = null,
+                                modifier = Modifier.size(14.dp),
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                personName,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
                     Text(
                         listOfNotNull(
                             loan.lender.takeIf { it.isNotBlank() },

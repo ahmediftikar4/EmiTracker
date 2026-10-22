@@ -48,6 +48,9 @@ class LoanRepository(context: Context) {
 
     suspend fun delete(id: String) = update { list -> list.filterNot { it.id == id } }
 
+    /** Detaches every loan from person [personId]; the loans themselves are kept. */
+    suspend fun unlinkPerson(personId: String) = update { list -> com.emitracker.domain.unlinkPerson(list, personId) }
+
     /** Marks EMIs [numbers] of loan [id] as paid, or back to unpaid. */
     suspend fun setPaid(id: String, numbers: Set<Int>, paid: Boolean) = update { list ->
         list.map { loan ->

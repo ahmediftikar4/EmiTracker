@@ -2,6 +2,25 @@ package com.emitracker.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContentScope
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.add
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,7 +49,14 @@ import com.emitracker.ui.brand.LaunchIntro
 import com.emitracker.ui.detail.LoanDetailScreen
 import com.emitracker.ui.edit.EditLoanScreen
 import com.emitracker.ui.home.HomeScreen
+import com.emitracker.ui.people.PeopleScreen
+import com.emitracker.ui.people.PersonLoansScreen
+import com.emitracker.ui.share.PersonShareCard
+import com.emitracker.ui.share.SharePreviewScreen
 import com.emitracker.ui.share.ShareScreen
+import com.emitracker.ui.share.personReminderText
+import com.emitracker.domain.monthDue
+import androidx.compose.foundation.layout.fillMaxWidth
 import com.emitracker.ui.theme.Motion
 import java.time.LocalDate
 
@@ -41,6 +67,14 @@ private object Routes {
     const val SHARE = "share/{id}?n={n}"
     const val SUMMARY = "summary/{id}"
     const val ABOUT = "about"
+    const val PEOPLE = "people"
+    const val PERSON = "person/{id}"
+    fun person(id: String) = "person/$id"
+    const val PERSON_SHARE = "person/{id}/share"
+    fun personShare(id: String) = "person/$id/share"
+
+    /** Top-level destinations shown in the bottom tab bar. */
+    val TABS = setOf(HOME, PEOPLE)
     fun detail(id: String) = "loan/$id"
     fun edit(id: String? = null) = if (id == null) "edit" else "edit?id=$id"
     fun summary(id: String) = "summary/$id"
@@ -50,7 +84,13 @@ private object Routes {
 @Composable
 fun EmiApp(vm: LoansViewModel = viewModel()) {
     val plans by vm.plans.collectAsStateWithLifecycle()
+    val people by vm.people.collectAsStateWithLifecycle()
+    val personNames = remember(people) { people.orEmpty().associate { it.id to it.name } }
     val nav = rememberNavController()
+    val currentEntry by nav.currentBackStackEntryAsState()
+    val currentRoute = currentEntry?.destination?.route
+    // Tab screens leave room at the bottom for the tab bar drawn over them.
+    val tabInsets = WindowInsets.safeDrawing.add(WindowInsets(bottom = TAB_BAR_HEIGHT))
     val today = remember { LocalDate.now() }
     // The ifSite badge reveal plays once per app start (not on rotation or when coming back).
     var showIntro by rememberSaveable { mutableStateOf(true) }
@@ -63,10 +103,11 @@ fun EmiApp(vm: LoansViewModel = viewModel()) {
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
-        enterTransition = Motion.screenEnter,
-        exitTransition = Motion.screenExit,
-        popEnterTransition = Motion.screenPopEnter,
-        popExitTransition = Motion.screenPopExit,
+        // Switching tabs fades through; everything else slides (Motion).
+        enterTransition = { if (isTabSwitch()) tabEnter else Motion.screenEnter(this) },
+        exitTransition = { if (isTabSwitch()) tabExit else Motion.screenExit(this) },
+        popEnterTransition = { if (isTabSwitch()) tabEnter else Motion.screenPopEnter(this) },
+        popExitTransition = { if (isTabSwitch()) tabExit else Motion.screenPopExit(this) },
     ) {
         screen(nav, Routes.HOME) { _, go ->
             HomeScreen(
@@ -77,7 +118,52 @@ fun EmiApp(vm: LoansViewModel = viewModel()) {
                 onSetPaid = vm::setPaid,
                 onShare = { go.to(Routes.share(it)) },
                 onAbout = { go.to(Routes.ABOUT) },
+                personNames = personNames,
+                contentInsets = tabInsets,
             )
+        }
+
+        screen(nav, Routes.PEOPLE) { _, go ->
+            PeopleScreen(
+                people = people,
+                plans = plans,
+                today = today,
+                onAdd = vm::addPerson,
+                onDelete = vm::deletePerson,
+                onOpenPerson = { go.to(Routes.person(it)) },
+                onSharePerson = { go.to(Routes.personShare(it)) },
+                contentInsets = tabInsets,
+            )
+        }
+
+        screen(nav, Routes.PERSON, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry, go ->
+            val id = entry.arguments?.getString("id")
+            val person = people?.firstOrNull { it.id == id } ?: return@screen
+            PersonLoansScreen(
+                person = person,
+                plans = plans.orEmpty().filter { it.loan.personId == person.id },
+                today = today,
+                onBack = go::back,
+                onOpenLoan = { go.to(Routes.detail(it)) },
+                onSetPaid = vm::setPaid,
+                onShare = { go.to(Routes.share(it)) },
+                onSaveBorrowing = { vm.saveBorrowing(person.id, it) },
+                onDeleteBorrowing = { vm.deleteBorrowing(person.id, it) },
+                onSharePerson = { go.to(Routes.personShare(person.id)) },
+            )
+        }
+
+        screen(nav, Routes.PERSON_SHARE, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry, go ->
+            val person = people?.firstOrNull { it.id == entry.arguments?.getString("id") } ?: return@screen
+            val personPlans = plans.orEmpty().filter { it.loan.personId == person.id }
+            val due = remember(personPlans, person, today) { monthDue(personPlans, person.borrowings, today) }
+            SharePreviewScreen(
+                title = "Share ${person.name}'s month",
+                caption = { personReminderText(person, due) },
+                onBack = go::back,
+            ) {
+                PersonShareCard(person, due, today, Modifier.fillMaxWidth())
+            }
         }
 
         screen(nav, Routes.DETAIL, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry, go ->
@@ -98,6 +184,7 @@ fun EmiApp(vm: LoansViewModel = viewModel()) {
                 onSetPaid = { numbers, paid -> vm.setPaid(plan.loan.id, numbers, paid) },
                 onShare = { number -> go.to(Routes.share(plan.loan.id, number)) },
                 onShareLoan = { go.to(Routes.summary(plan.loan.id)) },
+                personName = plan.loan.personId?.let(personNames::get),
             )
         }
 
@@ -137,16 +224,27 @@ fun EmiApp(vm: LoansViewModel = viewModel()) {
             val existing = plans?.firstOrNull { it.loan.id == id }?.loan
             EditLoanScreen(
                 existing = existing,
+                people = people.orEmpty(),
                 onBack = go::back,
                 onSave = { loan ->
                     go.ifCurrent {
-                        vm.save(loan)
+                        // Only keep a link to someone who is still in the People list.
+                        val linked = loan.copy(personId = loan.personId?.takeIf { id -> people.orEmpty().any { it.id == id } })
+                        vm.save(linked)
                         nav.popBackStack()
                         if (existing == null) nav.navigate(Routes.detail(loan.id))
                     }
                 },
             )
         }
+    }
+    AnimatedVisibility(
+        visible = currentRoute in Routes.TABS,
+        modifier = Modifier.align(Alignment.BottomCenter),
+        enter = slideInVertically { it } + fadeIn(),
+        exit = slideOutVertically { it } + fadeOut(),
+    ) {
+        TabBar(currentRoute, onSelect = { nav.selectTab(it) })
     }
     LaunchIntro(visible = showIntro, onFinished = { showIntro = false })
     }
@@ -183,4 +281,48 @@ private fun NavGraphBuilder.screen(
     // closes the app normally.
     BackHandler(enabled = current?.id == entry.id && nav.previousBackStackEntry != null) { go.back() }
     content(entry, go)
+}
+
+/**
+ * Switches to a tab, keeping Loans as the one screen under it so back from any tab leaves the app
+ * from Loans. It reads where the app is at the moment of the tap: Compose can hold on to an old
+ * click handler, so a route captured during composition may be stale, and a tap that wrongly
+ * thinks it is already on that tab does nothing.
+ */
+private fun NavHostController.selectTab(route: String) {
+    if (currentDestination?.route == route) return
+    if (route == Routes.HOME) {
+        popBackStack(Routes.HOME, inclusive = false)
+    } else {
+        navigate(route) {
+            popUpTo(Routes.HOME)
+            launchSingleTop = true
+        }
+    }
+}
+
+private val TAB_BAR_HEIGHT = 80.dp
+private val tabEnter = fadeIn(tween(220, delayMillis = 90))
+private val tabExit = fadeOut(tween(90))
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.isTabSwitch() =
+    initialState.destination.route in Routes.TABS && targetState.destination.route in Routes.TABS
+
+/** Loans | People. */
+@Composable
+private fun TabBar(currentRoute: String?, onSelect: (String) -> Unit) {
+    NavigationBar {
+        NavigationBarItem(
+            selected = currentRoute == Routes.HOME,
+            onClick = { onSelect(Routes.HOME) },
+            icon = { Icon(Icons.AutoMirrored.Filled.List, contentDescription = null) },
+            label = { Text("Loans") },
+        )
+        NavigationBarItem(
+            selected = currentRoute == Routes.PEOPLE,
+            onClick = { onSelect(Routes.PEOPLE) },
+            icon = { Icon(Icons.Default.Person, contentDescription = null) },
+            label = { Text("People") },
+        )
+    }
 }

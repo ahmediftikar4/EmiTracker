@@ -105,6 +105,8 @@ fun LoanDetailScreen(
     onShare: (installmentNumber: Int?) -> Unit,
     /** Share the whole loan as one image (top-bar button). */
     onShareLoan: () -> Unit,
+    /** Name of the person the loan is attached to, if any. */
+    personName: String? = null,
 ) {
     val loan = plan.loan
     val progress = remember(plan, today) { plan.progress(today) }
@@ -130,9 +132,10 @@ fun LoanDetailScreen(
                 title = {
                     Column {
                         Text(loan.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (loan.lender.isNotBlank()) {
+                        val subtitle = listOfNotNull(personName, loan.lender.takeIf { it.isNotBlank() }).joinToString(" · ")
+                        if (subtitle.isNotEmpty()) {
                             Text(
-                                loan.lender,
+                                subtitle,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,

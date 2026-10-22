@@ -73,7 +73,11 @@ fun EmiShareCard(plan: LoanPlan, installment: Installment?, today: LocalDate, mo
 }
 
 @Composable
-internal fun ShareHeader(plan: LoanPlan, label: String) {
+internal fun ShareHeader(plan: LoanPlan, label: String) = ShareHeader(label, plan.loan.name, plan.loan.lender)
+
+/** The green band at the top of every share image: app icon, a small [label], [title], [subtitle]. */
+@Composable
+internal fun ShareHeader(label: String, title: String, subtitle: String = "") {
     Surface(color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
             Image(
@@ -88,10 +92,10 @@ internal fun ShareHeader(plan: LoanPlan, label: String) {
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f),
                 )
-                Text(plan.loan.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                if (plan.loan.lender.isNotBlank()) {
+                Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                if (subtitle.isNotBlank()) {
                     Text(
-                        plan.loan.lender,
+                        subtitle,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f),
                     )
@@ -201,7 +205,7 @@ private fun TotalDueNowBox(plan: LoanPlan, installment: Installment, today: Loca
 }
 
 @Composable
-private fun StatusPill(status: InstallmentStatus, label: String) {
+internal fun StatusPill(status: InstallmentStatus, label: String) {
     val (container, content, icon) = when (status) {
         InstallmentStatus.OVERDUE -> Triple(
             MaterialTheme.colorScheme.errorContainer,

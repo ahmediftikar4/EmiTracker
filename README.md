@@ -39,7 +39,16 @@ For each loan it builds a month-wise schedule split into principal, interest, GS
     `EMI 5 of 12 · ₹8,220.34 to pay`.
   - **Loan summary** (share button at the top of a loan's screen): the whole loan in one image:
     overview, where your money goes, and repayment progress. Caption:
-    `Car Loan · loan summary · 19 of 60 EMIs paid`.
+    `Bike Loan · loan summary · 5 of 24 EMIs paid`.
+- **People tab**: keep a list of the people your loans are for (add or delete names). When adding or
+  editing a loan, attach it to someone or leave it unattached; their name shows on the loan. Opening a
+  person shows only their loans, with the same summary card. Deleting a person keeps their loans.
+- **Other dues**: on a person's page, add money they owe you outside any loan: a name, the date it
+  was borrowed, an optional due date and the amount. The summary card adds the other dues total, and
+  when something is due this month a **To pay in October** box shows this month's EMIs + other dues.
+- **Share a person's month** (share icon on a person's page or their card in People): their EMIs due
+  this month, each with the full breakdown, the other dues due this month (name and amount), and the
+  total of both. Caption: `Asha · October 2026 · ₹5,251.32 to pay`.
 - **About screen** (ⓘ on the home screen): app version, the ifSite logo film (tap to replay), who
   makes it (ifSite Consulting, with links to ifsite.in and hello@ifsite.in), and how your data is stored.
 - **Animated logo**: the ifSite badge reveal plays when the app starts (tap to skip). It is drawn
@@ -51,7 +60,7 @@ For each loan it builds a month-wise schedule split into principal, interest, GS
 - **Home summary**: this month's total, what's still to pay, any overdue amount, outstanding principal,
   and what's left to pay overall.
 - Light and dark theme. Data is saved on the phone (`files/loans.json`); there is no account and the app has
-  no internet permission. Android's own device backup may include the file.
+  no internet permission. People and their other dues are in `files/people.json`. Android's own device backup may include these files.
 
 ## How the maths works
 

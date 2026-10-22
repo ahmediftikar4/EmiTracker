@@ -58,4 +58,13 @@ class LoanFormTest {
         assertEquals("10650.5", LoanForm.from(loan, LocalDate.now()).emi)
         assertNotNull(LoanCalculator.plan(loan))
     }
+
+    @Test
+    fun `person link survives saving and editing, and defaults to unattached`() {
+        assertNull(base.toLoan("id", 1L)!!.personId)
+        val linked = base.copy(personId = "p1").toLoan("id", 1L)!!
+        assertEquals("p1", linked.personId)
+        assertEquals("p1", LoanForm.from(linked, LocalDate.now()).personId)
+        assertEquals(linked, LoanForm.from(linked, LocalDate.now()).toLoan("id", 1L))
+    }
 }

@@ -45,6 +45,8 @@ data class Loan(
      * tracking existed; the repository converts those when it loads them.
      */
     val paidInstallments: Set<Int>? = null,
+    /** The person this loan is for ([Person.id]); null when it isn't attached to anyone. */
+    val personId: String? = null,
 ) {
     val firstEmiDate: LocalDate get() = LocalDate.ofEpochDay(firstEmiEpochDay)
 }

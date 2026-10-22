@@ -73,16 +73,41 @@ fun ShareScreen(
     /** Share the whole loan (overview, cost breakdown, repayment) instead of one EMI. */
     loanSummary: Boolean = false,
 ) {
+    val installment = remember(plan, installmentNumber, today) { shareInstallment(plan, installmentNumber, today) }
+    SharePreviewScreen(
+        title = if (loanSummary) "Share loan summary" else "Share EMI details",
+        caption = { if (loanSummary) summaryText(plan, today) else reminderText(plan, installment, today) },
+        onBack = onBack,
+    ) {
+        if (loanSummary) {
+            LoanSummaryCard(plan, today, Modifier.fillMaxWidth())
+        } else {
+            EmiShareCard(plan, installment, today, Modifier.fillMaxWidth())
+        }
+    }
+}
+
+/**
+ * The share screen around any share image: [image] exactly as it will be sent, and a Share button
+ * that sends it as a PNG with [caption].
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SharePreviewScreen(
+    title: String,
+    caption: () -> String,
+    onBack: () -> Unit,
+    image: @Composable () -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val installment = remember(plan, installmentNumber, today) { shareInstallment(plan, installmentNumber, today) }
     val layer = rememberGraphicsLayer()
     var sharing by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (loanSummary) "Share loan summary" else "Share EMI details") },
+                title = { Text(title) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -115,7 +140,7 @@ fun ShareScreen(
                                     shareImage(
                                         context = context,
                                         image = layer.toImageBitmap(),
-                                        caption = if (loanSummary) summaryText(plan, today) else reminderText(plan, installment, today),
+                                        caption = caption(),
                                     )
                                 } catch (e: Exception) {
                                     Log.e("ShareScreen", "Sharing failed", e)
@@ -161,13 +186,7 @@ fun ShareScreen(
                     .background(ShareImageBackground)
                     .padding(14.dp),
             ) {
-                ScaleToFit(Modifier.fillMaxSize()) {
-                    if (loanSummary) {
-                        LoanSummaryCard(plan, today, Modifier.fillMaxWidth())
-                    } else {
-                        EmiShareCard(plan, installment, today, Modifier.fillMaxWidth())
-                    }
-                }
+                ScaleToFit(Modifier.fillMaxSize()) { image() }
             }
         }
     }
