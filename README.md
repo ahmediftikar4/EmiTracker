@@ -6,9 +6,10 @@ An Android app to keep track of all your EMIs: credit-card EMIs, consumer loans,
 For each loan it builds a month-wise schedule split into principal, interest, GST and fees.
 
 <p>
-<img src="docs/home.png" width="240">
-<img src="docs/share-image.png" width="240">
-<img src="docs/about.png" width="240">
+<img src="docs/home.png" width="190">
+<img src="docs/detail.png" width="190">
+<img src="docs/share-image.png" width="190">
+<img src="docs/about.png" width="190">
 </p>
 
 ## Features
@@ -29,15 +30,23 @@ For each loan it builds a month-wise schedule split into principal, interest, GS
   to mark earlier unpaid EMIs too, and a paid EMI can be moved back to unpaid.
 - **Overdue tracking**: an unpaid EMI past its due date is flagged as overdue in the schedule, on its
   loan card and in the home summary.
-- **Share EMI details as an image**: tap the share icon on a loan card or the detail screen (next unpaid EMI),
-  or "Share" on any month in the schedule. The image is a dark card with the loan amount, outstanding
-  principal, what's left to pay, EMIs paid out of total, and that EMI's due date and full breakdown
-  (principal, interest, GST, fees). When more is owed than the EMI being shared, it adds **Total due now**, or
-  **Total to pay by <date>** when that includes an EMI that isn't due yet; the box is red if anything is
-  overdue, amber otherwise. It's sent
-  with a short text caption through WhatsApp, SMS or any app, so a friend or family member can pay on time.
-- **About screen** (ⓘ on the home screen): app version, who makes it (ifSite Consulting, with links to
-  ifsite.in and hello@ifsite.in) and how your data is stored.
+- **Share as an image** (WhatsApp, SMS or any app). Both images are a fixed 9:16 phone-screen
+  frame and use a dark design with the ifSite footer. Each is sent with a one-line caption.
+  - **EMI reminder** (share icon on a loan card, or "Share" on a month in the schedule): that EMI's
+    due date and full breakdown (principal, interest, GST, fees), plus a short loan summary. When more
+    is owed than that EMI, it adds **Total due now**, or **Total to pay by <date>** when that includes
+    an EMI that isn't due yet; the box is red if anything is overdue, amber otherwise. Caption:
+    `EMI 5 of 12 · ₹8,220.34 to pay`.
+  - **Loan summary** (share button at the top of a loan's screen): the whole loan in one image:
+    overview, where your money goes, and repayment progress. Caption:
+    `Car Loan · loan summary · 19 of 60 EMIs paid`.
+- **About screen** (ⓘ on the home screen): app version, the ifSite logo film (tap to replay), who
+  makes it (ifSite Consulting, with links to ifsite.in and hello@ifsite.in), and how your data is stored.
+- **Animated logo**: the ifSite badge reveal plays when the app starts (tap to skip). It is drawn
+  natively (`ui/brand/IfSiteFilm.kt`) from the ifSite logo film, and shows the finished logo straight
+  away when Android's "Remove animations" setting is on.
+- **App icon**: a ring of 12 monthly EMIs, most of them paid, around a rupee sign. It is an adaptive
+  icon with a monochrome layer for themed icons.
 - **Loans that started in the past**: when saving one, the app asks whether the EMIs already due were paid.
 - **Home summary**: this month's total, what's still to pay, any overdue amount, outstanding principal,
   and what's left to pay overall.
@@ -100,8 +109,10 @@ app/src/main/java/com/emitracker/
   ui/home/     Loan list + this month's summary
   ui/detail/   Overview, cost breakdown, progress, month-wise schedule
   ui/edit/     Add/edit form with live calculation (LoanForm holds parsing + validation)
-  ui/share/    Share image (EmiShareCard), its caption and "Total due now" logic, and the share screen
+  ui/share/    Share images (EmiShareCard, LoanSummaryCard), the 9:16 frame, captions and
+               "Total due now" logic, and the share screen
   ui/about/    About screen
+  ui/brand/    The ifSite logo film (IfSiteFilm) and the launch intro
   ui/components/  Shared pieces: amount rows, paid/unpaid dialogs, the ifSite badge and footer
   ui/Brand.kt  App and maker details (name, links, colours) used across the app
 app/src/main/res/font/  Space Grotesk (Bold, Medium) for the ifSite badge; licensed under the SIL Open
