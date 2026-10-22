@@ -3,11 +3,15 @@ package com.emitracker.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -22,6 +26,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.emitracker.ui.about.AboutScreen
+import com.emitracker.ui.brand.LaunchIntro
 import com.emitracker.ui.detail.LoanDetailScreen
 import com.emitracker.ui.edit.EditLoanScreen
 import com.emitracker.ui.home.HomeScreen
@@ -34,9 +39,11 @@ private object Routes {
     const val DETAIL = "loan/{id}"
     const val EDIT = "edit?id={id}"
     const val SHARE = "share/{id}?n={n}"
+    const val SUMMARY = "summary/{id}"
     const val ABOUT = "about"
     fun detail(id: String) = "loan/$id"
     fun edit(id: String? = null) = if (id == null) "edit" else "edit?id=$id"
+    fun summary(id: String) = "summary/$id"
     fun share(id: String, number: Int? = null) = if (number == null) "share/$id" else "share/$id?n=$number"
 }
 
@@ -45,7 +52,10 @@ fun EmiApp(vm: LoansViewModel = viewModel()) {
     val plans by vm.plans.collectAsStateWithLifecycle()
     val nav = rememberNavController()
     val today = remember { LocalDate.now() }
+    // The ifSite badge reveal plays once per app start (not on rotation or when coming back).
+    var showIntro by rememberSaveable { mutableStateOf(true) }
 
+    Box(Modifier.fillMaxSize()) {
     NavHost(
         navController = nav,
         startDestination = Routes.HOME,
@@ -87,7 +97,13 @@ fun EmiApp(vm: LoansViewModel = viewModel()) {
                 },
                 onSetPaid = { numbers, paid -> vm.setPaid(plan.loan.id, numbers, paid) },
                 onShare = { number -> go.to(Routes.share(plan.loan.id, number)) },
+                onShareLoan = { go.to(Routes.summary(plan.loan.id)) },
             )
+        }
+
+        screen(nav, Routes.SUMMARY, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry, go ->
+            val plan = plans?.firstOrNull { it.loan.id == entry.arguments?.getString("id") } ?: return@screen
+            ShareScreen(plan = plan, installmentNumber = null, today = today, onBack = go::back, loanSummary = true)
         }
 
         screen(nav, Routes.ABOUT) { _, go ->
@@ -131,6 +147,8 @@ fun EmiApp(vm: LoansViewModel = viewModel()) {
                 },
             )
         }
+    }
+    LaunchIntro(visible = showIntro, onFinished = { showIntro = false })
     }
 }
 

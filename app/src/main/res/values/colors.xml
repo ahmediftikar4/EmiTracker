@@ -1,5 +1,4 @@
 <resources>
-    <color name="ic_launcher_background">#0B6E4F</color>
     <!-- Same as the Compose light / dark background (ui/theme/Theme.kt). -->
     <color name="window_background">#F6FBF7</color>
 </resources>

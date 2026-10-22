@@ -37,6 +37,7 @@ import com.emitracker.domain.Money
 import com.emitracker.ui.Brand
 import com.emitracker.ui.components.AmountRow
 import com.emitracker.ui.components.IfSiteBadge
+import com.emitracker.ui.components.Stat
 import com.emitracker.ui.components.numbersLabel
 import com.emitracker.ui.components.plural
 import com.emitracker.ui.theme.EmiTheme
@@ -62,17 +63,17 @@ fun EmiShareCard(plan: LoanPlan, installment: Installment?, today: LocalDate, mo
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         ) {
             Column {
-                Header(plan)
+                ShareHeader(plan, "EMI reminder")
                 if (installment != null) DueSection(plan, installment, today) else ClosedSection(plan)
                 SummarySection(plan, today)
-                Footer(today)
+                ShareFooter(today)
             }
         }
     }
 }
 
 @Composable
-private fun Header(plan: LoanPlan) {
+internal fun ShareHeader(plan: LoanPlan, label: String) {
     Surface(color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
             Image(
@@ -83,7 +84,7 @@ private fun Header(plan: LoanPlan) {
             Spacer(Modifier.width(12.dp))
             Column {
                 Text(
-                    "EMI reminder",
+                    label,
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f),
                 )
@@ -104,7 +105,7 @@ private fun Header(plan: LoanPlan) {
 private fun DueSection(plan: LoanPlan, installment: Installment, today: LocalDate) {
     val colors = LocalBreakdownColors.current
     val status = plan.status(installment, today)
-    Column(Modifier.padding(20.dp)) {
+    Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
         Text(
             "EMI ${installment.number} of ${plan.installments.size}",
             style = MaterialTheme.typography.labelLarge,
@@ -243,14 +244,19 @@ private fun ClosedSection(plan: LoanPlan) {
 private fun SummarySection(plan: LoanPlan, today: LocalDate) {
     val progress = plan.progress(today)
     Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(20.dp)) {
+        Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
             Text("Loan summary", style = MaterialTheme.typography.titleSmall)
-            Spacer(Modifier.height(4.dp))
-            AmountRow("Total loan amount", Money.inr(plan.loan.principal))
-            AmountRow("Outstanding principal", Money.inr(progress.outstandingPrincipal))
-            AmountRow("Left to pay (incl. interest & GST)", Money.inr(progress.remainingPayable))
-            AmountRow("EMIs paid", "${progress.paidCount} of ${progress.totalCount}")
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
+            Row {
+                Stat("Loan amount", Money.inr(plan.loan.principal, decimals = 0), Modifier.weight(1f))
+                Stat("EMIs paid", "${progress.paidCount} of ${progress.totalCount}", Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(8.dp))
+            Row {
+                Stat("Outstanding principal", Money.inr(progress.outstandingPrincipal, decimals = 0), Modifier.weight(1f))
+                Stat("Left to pay (all-in)", Money.inr(progress.remainingPayable, decimals = 0), Modifier.weight(1f))
+            }
+            Spacer(Modifier.height(10.dp))
             LinearProgressIndicator(
                 progress = { progress.fraction },
                 modifier = Modifier.fillMaxWidth(),
@@ -261,7 +267,7 @@ private fun SummarySection(plan: LoanPlan, today: LocalDate) {
 }
 
 @Composable
-private fun Footer(today: LocalDate) {
+internal fun ShareFooter(today: LocalDate) {
     val style = MaterialTheme.typography.labelSmall
     val color = MaterialTheme.colorScheme.onSurfaceVariant
     Column(

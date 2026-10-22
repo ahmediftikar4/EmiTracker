@@ -80,6 +80,8 @@ import com.emitracker.domain.LoanProgress
 import com.emitracker.domain.Money
 import com.emitracker.ui.components.AmountRow
 import com.emitracker.ui.components.BreakdownBar
+import com.emitracker.ui.components.CostBreakdown
+import com.emitracker.ui.components.LoanOverview
 import com.emitracker.ui.components.PaidRequest
 import com.emitracker.ui.components.PaidRequestDialog
 import com.emitracker.ui.components.plural
@@ -101,6 +103,8 @@ fun LoanDetailScreen(
     onSetPaid: (numbers: Set<Int>, paid: Boolean) -> Unit,
     /** Share an EMI as an image; null means the next unpaid one. */
     onShare: (installmentNumber: Int?) -> Unit,
+    /** Share the whole loan as one image (top-bar button). */
+    onShareLoan: () -> Unit,
 ) {
     val loan = plan.loan
     val progress = remember(plan, today) { plan.progress(today) }
@@ -143,8 +147,8 @@ fun LoanDetailScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { onShare(null) }) {
-                        Icon(Icons.Default.Share, contentDescription = "Share EMI details")
+                    IconButton(onClick = onShareLoan) {
+                        Icon(Icons.Default.Share, contentDescription = "Share loan summary")
                     }
                     IconButton(onClick = onEdit) { Icon(Icons.Default.Edit, contentDescription = "Edit loan") }
                     IconButton(onClick = { confirmDelete = true }) {
@@ -231,84 +235,12 @@ private fun SectionCard(content: @Composable () -> Unit) {
 
 @Composable
 private fun OverviewCard(plan: LoanPlan) {
-    val loan = plan.loan
-    val first = plan.installments.first()
-    SectionCard {
-        Text("Monthly EMI", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(Money.inr(plan.emi), style = MaterialTheme.typography.headlineMedium.merge(MoneyLarge))
-        val extras = buildList {
-            if (first.interestGst > 0) add("GST ${Money.inr(first.interestGst)} in month 1, falling as interest reduces")
-            if (loan.monthlyCharge > 0) add("${Money.inr(loan.monthlyCharge)} other charges every month")
-        }
-        if (extras.isNotEmpty()) {
-            Text(
-                "+ " + extras.joinToString("\n+ "),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Spacer(Modifier.height(12.dp))
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Spacer(Modifier.height(8.dp))
-        AmountRow("Loan amount", Money.inr(loan.principal))
-        AmountRow(
-            "Interest rate",
-            Money.percent(plan.annualRate) + " p.a.",
-            note = if (loan.mode == InputMode.EMI) "Worked out from your EMI" else "Reducing balance",
-        )
-        AmountRow(
-            "Tenure",
-            "${plan.installments.size} months",
-            note = "${Dates.day(first.dueDate)} – ${Dates.day(plan.installments.last().dueDate)}",
-        )
-    }
+    SectionCard { LoanOverview(plan) }
 }
 
 @Composable
 private fun CostCard(plan: LoanPlan) {
-    val colors = LocalBreakdownColors.current
-    val charges = plan.processingFee + plan.totalOtherCharges
-    SectionCard {
-        Text("Where your money goes", style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.height(12.dp))
-        BreakdownBar(
-            listOf(
-                plan.totalPrincipal to colors.principal,
-                plan.totalInterest to colors.interest,
-                plan.totalGst to colors.gst,
-                charges to colors.charges,
-            ),
-        )
-        Spacer(Modifier.height(12.dp))
-        AmountRow("Principal", Money.inr(plan.totalPrincipal), dot = colors.principal)
-        AmountRow("Interest", Money.inr(plan.totalInterest), dot = colors.interest)
-        if (plan.totalGst > 0) {
-            val parts = buildList {
-                if (plan.totalInterestGst > 0) add("${Money.percent(plan.loan.gstRate)} on interest ${Money.inr(plan.totalInterestGst)}")
-                if (plan.processingFeeGst > 0) add("on fee ${Money.inr(plan.processingFeeGst)}")
-            }
-            AmountRow("GST", Money.inr(plan.totalGst), dot = colors.gst, note = parts.joinToString(" · "))
-        }
-        if (charges > 0) {
-            val parts = buildList {
-                if (plan.processingFee > 0) add("Processing fee ${Money.inr(plan.processingFee)} (month 1)")
-                if (plan.totalOtherCharges > 0) add("Other ${Money.inr(plan.totalOtherCharges)}")
-            }
-            AmountRow("Fees & charges", Money.inr(charges), dot = colors.charges, note = parts.joinToString(" · "))
-        }
-        Spacer(Modifier.height(8.dp))
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Spacer(Modifier.height(8.dp))
-        AmountRow("Total you pay", Money.inr(plan.totalPayable), emphasize = true)
-        AmountRow("Cost over the loan amount", Money.inr(plan.totalCost), note = "Interest + GST + charges")
-        if (plan.effectiveAnnualRate - plan.annualRate > 0.005) {
-            AmountRow(
-                "Effective rate",
-                Money.percent(plan.effectiveAnnualRate) + " p.a.",
-                note = "What the loan really costs once GST and charges are included",
-            )
-        }
-    }
+    SectionCard { CostBreakdown(plan) }
 }
 
 @Composable

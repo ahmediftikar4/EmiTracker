@@ -5,7 +5,6 @@ import com.emitracker.domain.Installment
 import com.emitracker.domain.InstallmentStatus
 import com.emitracker.domain.LoanPlan
 import com.emitracker.domain.Money
-import com.emitracker.ui.Brand
 import com.emitracker.ui.components.numbersLabel
 import com.emitracker.ui.components.plural
 import java.time.LocalDate
@@ -71,42 +70,24 @@ fun breakdown(plan: LoanPlan, installment: Installment): List<Pair<String, Doubl
     if (installment.otherCharge > 0) add("Other charges" to installment.otherCharge)
 }
 
-/** Plain-text caption sent alongside the image, so the key numbers survive even without opening it. */
+/**
+ * Short caption sent with the image: which EMI it is and what to pay. Everything else is in the
+ * image itself. When earlier EMIs are also owed, the amount is the total to pay now (the same figure
+ * as the image's "Total due now" box), so the text and the image never disagree.
+ */
 fun reminderText(plan: LoanPlan, installment: Installment?, today: LocalDate): String {
-    val loan = plan.loan
-    val progress = plan.progress(today)
-    val title = "EMI reminder: ${loan.name}" + if (loan.lender.isNotBlank()) " (${loan.lender})" else ""
-    if (installment == null) {
-        return "$title\nAll ${progress.totalCount} EMIs are paid. The loan is closed.\n$SIGN_OFF"
+    val count = plan.installments.size
+    if (installment == null) return "All $count EMIs paid"
+    val amount = if (showTotalDueNow(plan, installment, today)) {
+        dueNow(plan, installment, today).sumOf { it.total }
+    } else {
+        installment.total
     }
-    val parts = breakdown(plan, installment).joinToString(" + ") { (label, amount) ->
-        "${label.substringBefore(" (")} ${Money.inr(amount)}"
-    }
-    val others = otherOverdue(plan, installment, today)
-    return buildString {
-        appendLine(title)
-        appendLine("EMI ${installment.number} of ${progress.totalCount}: ${Money.inr(installment.total)} · ${dueLabel(plan, installment, today)}")
-        appendLine("($parts)")
-        if (others.isNotEmpty() && !plan.isPaid(installment)) {
-            appendLine(
-                "Also overdue: ${plural(others.size, "EMI")} (${numbersLabel(others.map { it.number })}) · " +
-                    Money.inr(others.sumOf { it.total }),
-            )
-        }
-        if (showTotalDueNow(plan, installment, today)) {
-            val due = dueNow(plan, installment, today)
-            appendLine(
-                "${dueNowTitle(due, today)}: ${Money.inr(due.sumOf { it.total })} " +
-                    "(${plural(due.size, "EMI")}: ${numbersLabel(due.map { it.number })})",
-            )
-        }
-        appendLine(
-            "Loan ${Money.inr(loan.principal, decimals = 0)} · outstanding ${Money.inr(progress.outstandingPrincipal, decimals = 0)} · " +
-                "${progress.paidCount} of ${progress.totalCount} EMIs paid",
-        )
-        append(SIGN_OFF)
-    }
+    return "EMI ${installment.number} of $count · ${Money.inr(amount)} to pay"
 }
 
-/** Last line of every caption. */
-val SIGN_OFF = "— via ${Brand.APP_NAME} by ${Brand.COMPANY} · ${Brand.DISPLAY_URL}"
+/** Short caption for the loan-summary image: which loan and how far along it is. */
+fun summaryText(plan: LoanPlan, today: LocalDate): String {
+    val progress = plan.progress(today)
+    return "${plan.loan.name} · loan summary · ${progress.paidCount} of ${progress.totalCount} EMIs paid"
+}

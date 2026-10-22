@@ -37,7 +37,7 @@ import com.emitracker.ui.Brand
  * Space Grotesk, the typeface of the ifSite logo (SIL Open Font License; the license text ships in
  * assets/licenses/SpaceGrotesk-OFL.txt). Bundled so the badge also renders exactly in shared images.
  */
-private val SpaceGrotesk = FontFamily(
+val SpaceGrotesk = FontFamily(
     Font(R.font.space_grotesk_medium, FontWeight.Medium),
     Font(R.font.space_grotesk_bold, FontWeight.Bold),
 )

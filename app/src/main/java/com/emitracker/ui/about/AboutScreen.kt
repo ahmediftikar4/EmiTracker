@@ -6,7 +6,10 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -37,6 +40,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,11 +55,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.emitracker.BuildConfig
 import com.emitracker.R
 import com.emitracker.ui.Brand
-import com.emitracker.ui.components.IfSiteBadge
+import com.emitracker.ui.brand.IfSiteLogoFilm
 import java.time.LocalDate
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -115,7 +121,16 @@ fun AboutScreen(onBack: () -> Unit, today: LocalDate = LocalDate.now()) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(10.dp))
-                    IfSiteBadge(size = 34.sp, withConsulting = true)
+                    // The ifSite logo film; tap to watch it again.
+                    var replay by remember { mutableIntStateOf(0) }
+                    IfSiteLogoFilm(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(16f / 9f)
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable(onClickLabel = "replay the logo animation") { replay++ },
+                        playKey = replay,
+                    )
                     Spacer(Modifier.height(12.dp))
                     if (Brand.TAGLINE.isNotBlank()) {
                         Text(

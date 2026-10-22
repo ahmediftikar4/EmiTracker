@@ -46,21 +46,6 @@ class ShareContentTest {
     }
 
     @Test
-    fun `caption carries the key numbers`() {
-        val text = reminderText(plan, plan.installments[4], today)
-        assertEquals(
-            """
-            EMI reminder: iPhone 17 (HDFC Credit Card)
-            EMI 5 of 12: ₹8,220.34 · Due 15 Oct 2026 · in 2 days
-            (Principal ₹7,352.76 + Interest ₹735.24 + GST on interest ₹132.34)
-            Loan ₹89,900 · outstanding ₹61,349 · 4 of 12 EMIs paid
-            — via EMI Tracker by ifSite · ifsite.in
-            """.trimIndent(),
-            text,
-        )
-    }
-
-    @Test
     fun `total due now covers every overdue EMI plus the shared one`() {
         val behind = LoanCalculator.plan(loan.copy(paidInstallments = setOf(1)))!!   // #2-#4 overdue on 13 Oct
         val next = behind.installments[1]
@@ -102,7 +87,6 @@ class ShareContentTest {
         val next = plan.installments[4]                      // nothing overdue, #5 upcoming
         assertEquals(listOf(5), dueNow(plan, next, today).map { it.number })
         assertFalse(showTotalDueNow(plan, next, today))
-        assertFalse(reminderText(plan, next, today).contains("Total due now"))
 
         val oneOverdue = LoanCalculator.plan(loan.copy(paidInstallments = setOf(1, 2, 3)))!!  // only #4 overdue
         assertFalse(showTotalDueNow(oneOverdue, oneOverdue.installments[3], today))
@@ -113,58 +97,25 @@ class ShareContentTest {
     }
 
     @Test
-    fun `caption includes total due now when several EMIs are owed`() {
-        val behind = LoanCalculator.plan(loan.copy(paidInstallments = setOf(1)))!!
-        val text = reminderText(behind, behind.installments[1], today)
-        val total = com.emitracker.domain.Money.inr(behind.installments.subList(1, 4).sumOf { it.total })
-        assertTrue(text, text.contains("Total due now: $total (3 EMIs: #2–#4)"))
+    fun `caption is just the EMI number and the amount to pay`() {
+        assertEquals("EMI 5 of 12 · ₹8,220.34 to pay", reminderText(plan, plan.installments[4], today))
     }
 
     @Test
-    fun `caption for a future month names the pay-by date`() {
-        val n6 = plan.installments[5]
-        val total = com.emitracker.domain.Money.inr(plan.installments.subList(4, 6).sumOf { it.total })
-        assertEquals(
-            """
-            EMI reminder: iPhone 17 (HDFC Credit Card)
-            EMI 6 of 12: ${com.emitracker.domain.Money.inr(n6.total)} · Due 15 Nov 2026 · in 33 days
-            (Principal ${com.emitracker.domain.Money.inr(n6.principal)} + Interest ${com.emitracker.domain.Money.inr(n6.interest)} + GST on interest ${com.emitracker.domain.Money.inr(n6.interestGst)})
-            Total to pay by 15 Nov 2026: $total (2 EMIs: #5–#6)
-            Loan ₹89,900 · outstanding ₹61,349 · 4 of 12 EMIs paid
-            — via EMI Tracker by ifSite · ifsite.in
-            """.trimIndent(),
-            reminderText(plan, n6, today),
-        )
+    fun `caption amount includes overdue EMIs, matching the image total`() {
+        val behind = LoanCalculator.plan(loan.copy(paidInstallments = setOf(1)))!!   // #2-#4 overdue
+        val total = com.emitracker.domain.Money.inr(behind.installments.subList(1, 4).sumOf { it.total })
+        assertEquals("EMI 2 of 12 · $total to pay", reminderText(behind, behind.installments[1], today))
     }
 
     @Test
     fun `closed loan caption`() {
         val closed = LoanCalculator.plan(loan.copy(paidInstallments = (1..12).toSet()))!!
-        assertEquals(
-            """
-            EMI reminder: iPhone 17 (HDFC Credit Card)
-            All 12 EMIs are paid. The loan is closed.
-            — via EMI Tracker by ifSite · ifsite.in
-            """.trimIndent(),
-            reminderText(closed, null, today),
-        )
+        assertEquals("All 12 EMIs paid", reminderText(closed, null, today))
     }
 
     @Test
-    fun `sharing a paid EMI lists the overdue ones once, as the total`() {
-        val behind = LoanCalculator.plan(loan.copy(paidInstallments = setOf(1)))!!   // #2-#4 overdue
-        val text = reminderText(behind, behind.installments[0], today)
-        val total = com.emitracker.domain.Money.inr(behind.installments.subList(1, 4).sumOf { it.total })
-        assertFalse(text, text.contains("Also overdue"))
-        assertTrue(text, text.contains("Total due now: $total (3 EMIs: #2–#4)"))
-        assertEquals(1, Regex(Regex.escape(total)).findAll(text).count())
-    }
-
-    @Test
-    fun `caption warns about other overdue EMIs`() {
-        val behind = LoanCalculator.plan(loan.copy(paidInstallments = setOf(1)))!!
-        val text = reminderText(behind, behind.installments[4], today)
-        val overdueTotal = com.emitracker.domain.Money.inr(behind.installments.subList(1, 4).sumOf { it.total })
-        assertTrue(text, text.contains("Also overdue: 3 EMIs (#2–#4) · $overdueTotal"))
+    fun `loan summary caption`() {
+        assertEquals("iPhone 17 · loan summary · 4 of 12 EMIs paid", summaryText(plan, today))
     }
 }
