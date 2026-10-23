@@ -62,4 +62,26 @@ class MonthDueTest {
         assertNull(person.borrowings.single().dueDate)
         assertTrue(monthDue(emptyList(), person.borrowings, today).isEmpty)
     }
+
+    @Test
+    fun `paid other dues drop out of the totals and earlier unpaid ones are added`() {
+        val person = Person("1", "Asha")
+            .withBorrowing(borrowing("a", 2_000.0, LocalDate.of(2026, 10, 30)))
+            .withBorrowing(borrowing("b", 500.0, LocalDate.of(2026, 10, 1)))
+            .withBorrowing(borrowing("old", 300.0, LocalDate.of(2026, 9, 10)))
+            .withBorrowing(borrowing("oldPaid", 900.0, LocalDate.of(2026, 8, 10)))
+            .withBorrowingPaid("b", today)
+            .withBorrowingPaid("oldPaid", LocalDate.of(2026, 8, 12))
+        assertEquals(2_300.0, person.borrowedTotal, 0.001)
+        assertEquals(3_700.0, person.borrowingsTotal, 0.001)
+
+        val due = monthDue(emptyList(), person.borrowings, today)
+        // October's two are both listed; the paid one is not counted.
+        assertEquals(listOf("b", "a"), due.borrowings.map { it.id })
+        assertEquals(listOf("old"), due.overdueBorrowings.map { it.id })
+        assertEquals(2_300.0, due.total, 0.001)
+
+        val unpaidAgain = monthDue(emptyList(), person.withBorrowingPaid("b", null).borrowings, today)
+        assertEquals(2_800.0, unpaidAgain.total, 0.001)
+    }
 }

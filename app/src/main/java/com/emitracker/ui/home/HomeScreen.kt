@@ -281,7 +281,7 @@ private fun SummaryCard(
                     }
                 }
             }
-            if (monthDue != null && monthDue.borrowings.isNotEmpty()) {
+            if (monthDue != null && monthDue.hasBorrowings) {
                 Spacer(Modifier.height(12.dp))
                 MonthTotalBox(monthDue)
             }
@@ -340,10 +340,10 @@ private fun BorrowingsSummaryCard(borrowedTotal: Double, monthDue: MonthDue?) {
             Text("Other dues", style = MaterialTheme.typography.labelLarge)
             Text(Money.inr(borrowedTotal), style = MaterialTheme.typography.headlineMedium.merge(MoneyLarge))
             Text(
-                if (borrowedTotal > 0) "In total, across every entry below" else "No other dues yet",
+                if (borrowedTotal > 0) "Still to pay, across the unpaid entries below" else "Nothing left to pay",
                 style = MaterialTheme.typography.bodySmall,
             )
-            if (monthDue != null && monthDue.borrowings.isNotEmpty()) {
+            if (monthDue != null && monthDue.hasBorrowings) {
                 Spacer(Modifier.height(12.dp))
                 MonthTotalBox(monthDue)
             }
@@ -351,7 +351,7 @@ private fun BorrowingsSummaryCard(borrowedTotal: Double, monthDue: MonthDue?) {
     }
 }
 
-/** "To pay in October": this month's EMIs plus the other dues (borrowings) due this month. */
+/** "To pay in October": this month's EMIs plus the unpaid other dues (borrowings) due by then. */
 @Composable
 private fun MonthTotalBox(due: MonthDue) {
     val monthName = due.month.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
@@ -365,10 +365,10 @@ private fun MonthTotalBox(due: MonthDue) {
             Column(Modifier.weight(1f)) {
                 Text("To pay in $monthName", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 Text(
-                    if (due.emiToPay > 0) {
-                        "EMIs ${Money.inr(due.emiToPay)} + other dues ${Money.inr(due.borrowingsDue)}"
-                    } else {
-                        "${plural(due.borrowings.size, "other due")} this month"
+                    when {
+                        due.emiToPay > 0 -> "EMIs ${Money.inr(due.emiToPay)} + other dues ${Money.inr(due.borrowingsDue)}"
+                        due.borrowingsDue > 0 -> "${plural(due.unpaidBorrowings.size + due.overdueBorrowings.size, "other due")} to pay"
+                        else -> "Everything paid"
                     },
                     style = MaterialTheme.typography.bodySmall,
                 )

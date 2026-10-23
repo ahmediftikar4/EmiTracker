@@ -15,6 +15,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Share
@@ -67,8 +69,8 @@ import java.time.YearMonth
 import java.util.UUID
 
 /**
- * One person's page: a summary card that includes their personal borrowings, then their loans
- * (the same cards as the Loans tab), then the borrowings themselves.
+ * One person's page: a summary card that includes their other dues (personal borrowings), then
+ * their loans (the same cards as the Loans tab), then the other dues, unpaid first, then paid.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -82,15 +84,19 @@ fun PersonLoansScreen(
     onShare: (loanId: String) -> Unit,
     onSaveBorrowing: (Borrowing) -> Unit,
     onDeleteBorrowing: (String) -> Unit,
+    onSetBorrowingPaid: (borrowingId: String, paid: Boolean) -> Unit,
     onSharePerson: () -> Unit,
 ) {
     var paidRequest by remember { mutableStateOf<PaidRequest?>(null) }
     var adding by rememberSaveable { mutableStateOf(false) }
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
+    // The other due waiting for a paid/unpaid confirmation.
+    var togglingId by rememberSaveable { mutableStateOf<String?>(null) }
     // Latest first; entries on the same day in the order they were added.
     val borrowings = remember(person.borrowings) {
         person.borrowings.sortedWith(compareByDescending<Borrowing> { it.epochDay }.thenByDescending { it.createdAt })
     }
+    val (unpaid, paid) = remember(borrowings) { borrowings.partition { !it.isPaid } }
     val due = remember(plans, person.borrowings, today) { monthDue(plans, person.borrowings, today) }
 
     Scaffold(
@@ -152,12 +158,32 @@ fun PersonLoansScreen(
                 borrowedTotal = person.borrowedTotal,
                 monthDue = due,
                 moreItems = {
-                    if (borrowings.isNotEmpty()) {
+                    if (unpaid.isNotEmpty()) {
                         item(key = "borrowings", contentType = "label") {
-                            SectionLabel("Other dues · ${borrowings.size}", Modifier.animateItem())
+                            SectionLabel("Other dues · ${unpaid.size}", Modifier.animateItem())
                         }
-                        items(borrowings, key = { it.id }, contentType = { "borrowing" }) { borrowing ->
-                            BorrowingCard(borrowing, today, onClick = { editingId = borrowing.id }, modifier = Modifier.animateItem())
+                        items(unpaid, key = { it.id }, contentType = { "borrowing" }) { borrowing ->
+                            BorrowingCard(
+                                borrowing,
+                                today,
+                                onClick = { editingId = borrowing.id },
+                                onTogglePaid = { togglingId = borrowing.id },
+                                modifier = Modifier.animateItem(),
+                            )
+                        }
+                    }
+                    if (paid.isNotEmpty()) {
+                        item(key = "paid-borrowings", contentType = "label") {
+                            SectionLabel("Paid other dues · ${paid.size}", Modifier.animateItem())
+                        }
+                        items(paid, key = { it.id }, contentType = { "borrowing" }) { borrowing ->
+                            BorrowingCard(
+                                borrowing,
+                                today,
+                                onClick = { editingId = borrowing.id },
+                                onTogglePaid = { togglingId = borrowing.id },
+                                modifier = Modifier.animateItem(),
+                            )
                         }
                     }
                 },
@@ -186,6 +212,31 @@ fun PersonLoansScreen(
         )
     }
 
+    person.borrowings.firstOrNull { it.id == togglingId }?.let { b ->
+        val markPaid = !b.isPaid
+        AlertDialog(
+            onDismissRequest = { togglingId = null },
+            icon = { Icon(if (markPaid) Icons.Default.CheckCircle else Icons.Default.Check, contentDescription = null) },
+            title = { Text(if (markPaid) "Mark ${b.name} paid?" else "Mark ${b.name} unpaid?") },
+            text = {
+                Text(
+                    if (markPaid) {
+                        "${Money.inr(b.amount)} will no longer count towards what ${person.name} owes."
+                    } else {
+                        "${Money.inr(b.amount)} will count towards what ${person.name} owes again."
+                    },
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onSetBorrowingPaid(b.id, markPaid)
+                    togglingId = null
+                }) { Text(if (markPaid) "Mark paid" else "Mark unpaid") }
+            },
+            dismissButton = { TextButton(onClick = { togglingId = null }) { Text("Cancel") } },
+        )
+    }
+
     val pending = paidRequest
     val pendingPlan = plans.firstOrNull { it.loan.id == pending?.loanId }
     if (pending != null && pendingPlan != null) {
@@ -203,10 +254,17 @@ fun PersonLoansScreen(
 }
 
 @Composable
-private fun BorrowingCard(borrowing: Borrowing, today: LocalDate, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun BorrowingCard(
+    borrowing: Borrowing,
+    today: LocalDate,
+    onClick: () -> Unit,
+    onTogglePaid: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val due = borrowing.dueDate
+    val paidOn = borrowing.paidDate
     ElevatedCard(onClick = onClick, modifier = modifier.fillMaxWidth()) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(borrowing.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(
@@ -214,17 +272,55 @@ private fun BorrowingCard(borrowing: Borrowing, today: LocalDate, onClick: () ->
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                if (due != null) {
+                if (due != null && paidOn == null) {
                     val thisMonth = YearMonth.from(due) == YearMonth.from(today)
+                    val overdue = due.isBefore(today)
                     Text(
-                        if (thisMonth) "Due ${Dates.day(due)} · this month" else "Due ${Dates.day(due)}",
+                        when {
+                            overdue -> "Overdue since ${Dates.day(due)}"
+                            thisMonth -> "Due ${Dates.day(due)} · this month"
+                            else -> "Due ${Dates.day(due)}"
+                        },
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (thisMonth) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = when {
+                            overdue -> MaterialTheme.colorScheme.error
+                            thisMonth -> MaterialTheme.colorScheme.tertiary
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                        },
                     )
                 }
             }
             Spacer(Modifier.width(12.dp))
-            Text(Money.inr(borrowing.amount), style = MaterialTheme.typography.titleMedium.merge(Numeric))
+            Text(
+                Money.inr(borrowing.amount),
+                style = MaterialTheme.typography.titleMedium.merge(Numeric),
+                color = if (paidOn != null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+            )
+        }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (paidOn != null) {
+                Icon(Icons.Default.CheckCircle, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    "Paid ${Dates.day(paidOn)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = onTogglePaid) { Text("Mark unpaid") }
+            } else {
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = onTogglePaid) {
+                    Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Mark paid")
+                }
+            }
         }
     }
 }

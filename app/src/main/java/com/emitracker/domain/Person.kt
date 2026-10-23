@@ -12,7 +12,11 @@ data class Person(
     /** Money this person borrowed outside any loan, in the order it was added. */
     val borrowings: List<Borrowing> = emptyList(),
 ) {
-    val borrowedTotal: Double get() = borrowings.sumOf { it.amount }
+    /** What they still owe: the other dues not marked paid. */
+    val borrowedTotal: Double get() = borrowings.filterNot { it.isPaid }.sumOf { it.amount }
+
+    /** Every other due, paid or not. */
+    val borrowingsTotal: Double get() = borrowings.sumOf { it.amount }
 }
 
 /** A personal borrowing: what it was for, when it was borrowed, when it is due, and how much. */
@@ -26,9 +30,13 @@ data class Borrowing(
     val createdAt: Long = 0L,
     /** The day it is due back, as [LocalDate.toEpochDay]; null when no due date was set. */
     val dueEpochDay: Long? = null,
+    /** The day it was marked paid, as [LocalDate.toEpochDay]; null while it is unpaid. */
+    val paidEpochDay: Long? = null,
 ) {
     val date: LocalDate get() = LocalDate.ofEpochDay(epochDay)
     val dueDate: LocalDate? get() = dueEpochDay?.let(LocalDate::ofEpochDay)
+    val paidDate: LocalDate? get() = paidEpochDay?.let(LocalDate::ofEpochDay)
+    val isPaid: Boolean get() = paidEpochDay != null
 }
 
 /** [person] with [borrowing] added, or replacing the one with the same id. */
@@ -38,6 +46,10 @@ fun Person.withBorrowing(borrowing: Borrowing): Person =
     } else {
         copy(borrowings = borrowings + borrowing)
     }
+
+/** Marks one borrowing paid on [paidOn], or unpaid when [paidOn] is null. */
+fun Person.withBorrowingPaid(id: String, paidOn: LocalDate?): Person =
+    copy(borrowings = borrowings.map { if (it.id == id) it.copy(paidEpochDay = paidOn?.toEpochDay()) else it })
 
 fun Person.withoutBorrowing(id: String): Person = copy(borrowings = borrowings.filterNot { it.id == id })
 

@@ -149,6 +149,7 @@ fun EmiApp(vm: LoansViewModel = viewModel()) {
                 onShare = { go.to(Routes.share(it)) },
                 onSaveBorrowing = { vm.saveBorrowing(person.id, it) },
                 onDeleteBorrowing = { vm.deleteBorrowing(person.id, it) },
+                onSetBorrowingPaid = { id, paid -> vm.setBorrowingPaid(person.id, id, paid) },
                 onSharePerson = { go.to(Routes.personShare(person.id)) },
             )
         }

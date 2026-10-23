@@ -5,7 +5,7 @@ import java.time.YearMonth
 
 /**
  * What one person has to pay in a month: the EMIs of their loans that fall in it, EMIs from earlier
- * months still unpaid, and personal borrowings due back in it.
+ * months still unpaid, other dues (personal borrowings) due in it, and unpaid ones from earlier months.
  */
 data class MonthDue(
     val month: YearMonth,
@@ -13,16 +13,22 @@ data class MonthDue(
     val emis: List<Pair<LoanPlan, Installment>>,
     /** Unpaid EMIs from before this month. */
     val overdue: List<Pair<LoanPlan, Installment>>,
-    /** Borrowings with a due date in this month. */
+    /** Borrowings with a due date in this month, paid or not. */
     val borrowings: List<Borrowing>,
+    /** Unpaid borrowings that were due before this month. */
+    val overdueBorrowings: List<Borrowing> = emptyList(),
 ) {
     val unpaidEmis: List<Pair<LoanPlan, Installment>> get() = emis.filterNot { (plan, it) -> plan.isPaid(it) }
 
     /** EMIs still to pay: this month's unpaid ones plus anything overdue from earlier. */
     val emiToPay: Double get() = round2(unpaidEmis.sumOf { it.second.total } + overdue.sumOf { it.second.total })
-    val borrowingsDue: Double get() = round2(borrowings.sumOf { it.amount })
+    val unpaidBorrowings: List<Borrowing> get() = borrowings.filterNot { it.isPaid }
+
+    /** Other dues still to pay: this month's unpaid ones plus unpaid ones from earlier months. */
+    val borrowingsDue: Double get() = round2(unpaidBorrowings.sumOf { it.amount } + overdueBorrowings.sumOf { it.amount })
     val total: Double get() = round2(emiToPay + borrowingsDue)
-    val isEmpty: Boolean get() = emis.isEmpty() && overdue.isEmpty() && borrowings.isEmpty()
+    val hasBorrowings: Boolean get() = borrowings.isNotEmpty() || overdueBorrowings.isNotEmpty()
+    val isEmpty: Boolean get() = emis.isEmpty() && overdue.isEmpty() && !hasBorrowings
 }
 
 fun monthDue(plans: List<LoanPlan>, borrowings: List<Borrowing>, today: LocalDate): MonthDue {
@@ -38,6 +44,11 @@ fun monthDue(plans: List<LoanPlan>, borrowings: List<Borrowing>, today: LocalDat
         },
         borrowings = borrowings
             .filter { b -> b.dueDate?.let { YearMonth.from(it) == month } == true }
-            .sortedWith(compareBy<Borrowing> { it.dueEpochDay }.thenBy { it.createdAt }),
+            .sortedWith(byDueDate),
+        overdueBorrowings = borrowings
+            .filter { b -> !b.isPaid && b.dueDate?.isBefore(start) == true }
+            .sortedWith(byDueDate),
     )
 }
+
+private val byDueDate = compareBy<Borrowing> { it.dueEpochDay }.thenBy { it.createdAt }

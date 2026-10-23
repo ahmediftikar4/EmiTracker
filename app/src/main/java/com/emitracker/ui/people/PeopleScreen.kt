@@ -152,7 +152,7 @@ fun PeopleScreen(
                             else -> append(" Their ${plural(count, "loan")} stay in the app, just not attached to anyone.")
                         }
                         if (borrowed > 0) {
-                            append(" Their ${plural(borrowed, "other due")} (${Money.inr(person.borrowedTotal)}) will be deleted.")
+                            append(" Their ${plural(borrowed, "other due")} (${Money.inr(person.borrowingsTotal)}) will be deleted.")
                         }
                     },
                 )

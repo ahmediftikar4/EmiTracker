@@ -17,8 +17,9 @@ android {
         targetSdk = 37
         // Bump with every release: versionCode +1 each time; versionName is major.minor.patch
         // (minor for new features, patch for fixes). 1.1.0: People, other dues, person sharing.
-        versionCode = 2
-        versionName = "1.1.0"
+        // 1.2.0: mark other dues paid or unpaid.
+        versionCode = 3
+        versionName = "1.2.0"
     }
 
     buildTypes {

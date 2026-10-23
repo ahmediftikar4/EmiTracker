@@ -44,8 +44,10 @@ For each loan it builds a month-wise schedule split into principal, interest, GS
   editing a loan, attach it to someone or leave it unattached; their name shows on the loan. Opening a
   person shows only their loans, with the same summary card. Deleting a person keeps their loans.
 - **Other dues**: on a person's page, add money they owe you outside any loan: a name, the date it
-  was borrowed, an optional due date and the amount. The summary card adds the other dues total, and
-  when something is due this month a **To pay in October** box shows this month's EMIs + other dues.
+  was borrowed, an optional due date and the amount. Mark each one paid or unpaid (with confirmation);
+  paid ones move to their own section and stop counting. The summary card adds the unpaid total, and
+  when something is due this month a **To pay in October** box shows this month's EMIs + other dues,
+  including unpaid ones from earlier months.
 - **Share a person's month** (share icon on a person's page or their card in People): their EMIs due
   this month, each with the full breakdown, the other dues due this month (name and amount), and the
   total of both. Caption: `Asha · October 2026 · ₹5,251.32 to pay`.

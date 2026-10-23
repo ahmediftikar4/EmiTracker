@@ -76,7 +76,7 @@ fun PersonShareCard(person: Person, due: MonthDue, today: LocalDate, modifier: M
                         Spacer(Modifier.height(14.dp))
                         OverdueBox(due)
                     }
-                    if (due.borrowings.isNotEmpty()) {
+                    if (due.hasBorrowings) {
                         Spacer(Modifier.height(18.dp))
                         BorrowingsBlock(due)
                     }
@@ -157,12 +157,14 @@ private fun BorrowingsBlock(due: MonthDue) {
     val dot = LocalBreakdownColors.current.charges
     Text("Other dues", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
     Spacer(Modifier.height(4.dp))
+    // Still owed from earlier months first, then this month's. Paid ones are listed but not counted.
+    due.overdueBorrowings.forEach { b -> AmountRow(b.name, Money.inr(b.amount), dot = dot, note = "Overdue") }
     due.borrowings.forEach { b ->
-        AmountRow(b.name, Money.inr(b.amount), dot = dot)
+        AmountRow(b.name, Money.inr(b.amount), dot = dot, note = if (b.isPaid) "Paid" else null)
     }
-    if (due.borrowings.size > 1) {
+    if (due.overdueBorrowings.size + due.borrowings.size > 1 || due.borrowings.any { it.isPaid }) {
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        AmountRow("Other dues total", Money.inr(due.borrowingsDue), emphasize = true)
+        AmountRow("Other dues to pay", Money.inr(due.borrowingsDue), emphasize = true)
     }
 }
 
@@ -207,11 +209,12 @@ private fun totalParts(due: MonthDue): String {
     val unpaidEmis = due.unpaidEmis.size + due.overdue.size
     val parts = buildList {
         if (unpaidEmis > 0) add("${plural(unpaidEmis, "EMI")} ${Money.inr(due.emiToPay)}")
-        if (due.borrowings.isNotEmpty()) add("${plural(due.borrowings.size, "other due")} ${Money.inr(due.borrowingsDue)}")
+        val unpaidDues = due.unpaidBorrowings.size + due.overdueBorrowings.size
+        if (unpaidDues > 0) add("${plural(unpaidDues, "other due")} ${Money.inr(due.borrowingsDue)}")
     }
     return when {
         parts.isNotEmpty() -> parts.joinToString(" + ")
-        due.emis.isNotEmpty() -> "All paid for ${monthName(due.month)}"
+        due.emis.isNotEmpty() || due.borrowings.isNotEmpty() -> "All paid for ${monthName(due.month)}"
         else -> "Nothing due in ${monthName(due.month)}"
     }
 }

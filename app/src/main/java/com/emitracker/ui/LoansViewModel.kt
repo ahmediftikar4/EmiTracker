@@ -12,12 +12,14 @@ import com.emitracker.domain.LoanPlan
 import com.emitracker.domain.Person
 import com.emitracker.domain.cleanPersonName
 import com.emitracker.domain.withBorrowing
+import com.emitracker.domain.withBorrowingPaid
 import com.emitracker.domain.withoutBorrowing
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 import java.util.UUID
 
 class LoansViewModel(app: Application) : AndroidViewModel(app) {
@@ -59,6 +61,12 @@ class LoansViewModel(app: Application) : AndroidViewModel(app) {
     /** Adds [borrowing] to the person, or updates it if it is already there. */
     fun saveBorrowing(personId: String, borrowing: Borrowing) {
         viewModelScope.launch { peopleRepository.updatePerson(personId) { it.withBorrowing(borrowing) } }
+    }
+
+    /** Marks an other due paid today, or back to unpaid. */
+    fun setBorrowingPaid(personId: String, borrowingId: String, paid: Boolean) {
+        val paidOn = if (paid) LocalDate.now() else null
+        viewModelScope.launch { peopleRepository.updatePerson(personId) { it.withBorrowingPaid(borrowingId, paidOn) } }
     }
 
     fun deleteBorrowing(personId: String, borrowingId: String) {
