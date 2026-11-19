@@ -149,7 +149,7 @@ fun EmiApp(vm: LoansViewModel = viewModel()) {
                 onShare = { go.to(Routes.share(it)) },
                 onSaveBorrowing = { vm.saveBorrowing(person.id, it) },
                 onDeleteBorrowing = { vm.deleteBorrowing(person.id, it) },
-                onSetBorrowingPaid = { id, paid -> vm.setBorrowingPaid(person.id, id, paid) },
+                onSetBorrowingPaid = { id, paid, note -> vm.setBorrowingPaid(person.id, id, paid, note) },
                 onSharePerson = { go.to(Routes.personShare(person.id)) },
             )
         }
@@ -182,7 +182,7 @@ fun EmiApp(vm: LoansViewModel = viewModel()) {
                         nav.popBackStack(Routes.HOME, inclusive = false)
                     }
                 },
-                onSetPaid = { numbers, paid -> vm.setPaid(plan.loan.id, numbers, paid) },
+                onSetPaid = { numbers, paid, note -> vm.setPaid(plan.loan.id, numbers, paid, note) },
                 onShare = { number -> go.to(Routes.share(plan.loan.id, number)) },
                 onShareLoan = { go.to(Routes.summary(plan.loan.id)) },
                 personName = plan.loan.personId?.let(personNames::get),
@@ -195,7 +195,13 @@ fun EmiApp(vm: LoansViewModel = viewModel()) {
         }
 
         screen(nav, Routes.ABOUT) { _, go ->
-            AboutScreen(onBack = go::back, today = today)
+            AboutScreen(
+                onBack = go::back,
+                today = today,
+                exportBackup = vm::exportBackup,
+                previewImport = vm::previewImport,
+                applyImport = vm::applyImport,
+            )
         }
 
         screen(

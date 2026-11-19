@@ -58,12 +58,20 @@ import androidx.compose.ui.unit.dp
 import com.emitracker.BuildConfig
 import com.emitracker.R
 import com.emitracker.ui.Brand
+import com.emitracker.domain.Backup
+import com.emitracker.domain.ImportResult
 import com.emitracker.ui.brand.IfSiteLogoFilm
 import java.time.LocalDate
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AboutScreen(onBack: () -> Unit, today: LocalDate = LocalDate.now()) {
+fun AboutScreen(
+    onBack: () -> Unit,
+    today: LocalDate = LocalDate.now(),
+    exportBackup: () -> String? = { null },
+    previewImport: (String) -> Result<Pair<Backup, ImportResult>> = { Result.failure(IllegalStateException()) },
+    applyImport: (Backup, onDone: (ImportResult) -> Unit) -> Unit = { _, _ -> },
+) {
     val context = LocalContext.current
     fun open(intent: Intent) {
         try {
@@ -191,6 +199,9 @@ fun AboutScreen(onBack: () -> Unit, today: LocalDate = LocalDate.now()) {
                     }
                 }
             }
+
+            Spacer(Modifier.height(16.dp))
+            BackupCard(today, exportBackup, previewImport, applyImport)
 
             Spacer(Modifier.height(24.dp))
             Text(

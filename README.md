@@ -12,6 +12,13 @@ For each loan it builds a month-wise schedule split into principal, interest, GS
 <img src="docs/about.png" width="190">
 </p>
 
+## Download
+
+Get the APK from the [latest release](https://github.com/ahmediftikar4/EmiTracker/releases/latest)
+(`EmiTracker-<version>.apk`), open it on the phone and allow installing from that source. It contains
+only the app: no loans, people or other data. Installing a newer APK updates the app and keeps your
+data. Android 8.0 or newer.
+
 ## Features
 
 - **Add any number of loans.** Enter the amount, tenure and first EMI date, then either:
@@ -51,6 +58,14 @@ For each loan it builds a month-wise schedule split into principal, interest, GS
 - **Share a person's month** (share icon on a person's page or their card in People): their EMIs due
   this month, each with the full breakdown, the other dues due this month (name and amount), and the
   total of both. Caption: `Asha · October 2026 · ₹5,251.32 to pay`.
+- **Payment comments**: when marking an EMI or an other due paid, add an optional comment
+  ("Paid in cash", "Paid to my account", "UPI", "Advance payment" are one tap away, or type your own).
+  It shows with the paid status in the schedule and on the due's card, and is never put in share images.
+- **Backup** (About → Backup): **Export data** saves every loan and person, with paid EMIs, other dues
+  and comments, to a JSON file you pick (Downloads, Drive, ...). **Import data** reads one back: it
+  shows what will change first, then replaces loans and people with the same ID or name and adds the
+  rest; anything not in the file is kept. The data as it was before each import is kept in the app's
+  private files (`backups/before-import.json`).
 - **About screen** (ⓘ on the home screen): app version, the ifSite logo film (tap to replay), who
   makes it (ifSite Consulting, with links to ifsite.in and hello@ifsite.in), and how your data is stored.
 - **Animated logo**: the ifSite badge reveal plays when the app starts (tap to skip). It is drawn

@@ -7,6 +7,7 @@ import androidx.core.util.readText
 import androidx.core.util.writeText
 import com.emitracker.domain.Loan
 import com.emitracker.domain.LoanCalculator
+import com.emitracker.domain.withPaid
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -48,16 +49,19 @@ class LoanRepository(context: Context) {
 
     suspend fun delete(id: String) = update { list -> list.filterNot { it.id == id } }
 
+    /** Replaces every loan (used by Import), converting old-style loans the same way loading does. */
+    suspend fun replaceAll(loans: List<Loan>) = update { loans.map(::withPaidTracking) }
+
     /** Detaches every loan from person [personId]; the loans themselves are kept. */
     suspend fun unlinkPerson(personId: String) = update { list -> com.emitracker.domain.unlinkPerson(list, personId) }
 
     /** Marks EMIs [numbers] of loan [id] as paid, or back to unpaid. */
-    suspend fun setPaid(id: String, numbers: Set<Int>, paid: Boolean) = update { list ->
-        list.map { loan ->
-            if (loan.id != id) return@map loan
-            val current = loan.paidInstallments.orEmpty()
-            loan.copy(paidInstallments = (if (paid) current + numbers else current - numbers).toSortedSet())
-        }
+    /**
+     * Marks EMIs paid or unpaid. A [note] given when marking paid is kept for each of [numbers];
+     * marking unpaid drops their notes.
+     */
+    suspend fun setPaid(id: String, numbers: Set<Int>, paid: Boolean, note: String? = null) = update { list ->
+        list.map { loan -> if (loan.id == id) loan.withPaid(numbers, paid, note) else loan }
     }
 
     private suspend fun update(transform: (List<Loan>) -> List<Loan>) = mutex.withLock {

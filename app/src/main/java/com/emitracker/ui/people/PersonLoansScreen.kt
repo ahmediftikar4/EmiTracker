@@ -58,7 +58,9 @@ import com.emitracker.domain.Person
 import com.emitracker.domain.monthDue
 import com.emitracker.domain.parseBorrowedAmount
 import com.emitracker.ui.components.PaidRequest
+import com.emitracker.ui.components.PaidNote
 import com.emitracker.ui.components.PaidRequestDialog
+import com.emitracker.ui.components.PaymentCommentField
 import com.emitracker.ui.edit.DateField
 import com.emitracker.ui.edit.MILLIS_PER_DAY
 import com.emitracker.ui.home.LoanList
@@ -80,11 +82,11 @@ fun PersonLoansScreen(
     today: LocalDate,
     onBack: () -> Unit,
     onOpenLoan: (String) -> Unit,
-    onSetPaid: (loanId: String, numbers: Set<Int>, paid: Boolean) -> Unit,
+    onSetPaid: (loanId: String, numbers: Set<Int>, paid: Boolean, note: String?) -> Unit,
     onShare: (loanId: String) -> Unit,
     onSaveBorrowing: (Borrowing) -> Unit,
     onDeleteBorrowing: (String) -> Unit,
-    onSetBorrowingPaid: (borrowingId: String, paid: Boolean) -> Unit,
+    onSetBorrowingPaid: (borrowingId: String, paid: Boolean, note: String?) -> Unit,
     onSharePerson: () -> Unit,
 ) {
     var paidRequest by remember { mutableStateOf<PaidRequest?>(null) }
@@ -214,22 +216,29 @@ fun PersonLoansScreen(
 
     person.borrowings.firstOrNull { it.id == togglingId }?.let { b ->
         val markPaid = !b.isPaid
+        var note by rememberSaveable(b.id) { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { togglingId = null },
             icon = { Icon(if (markPaid) Icons.Default.CheckCircle else Icons.Default.Check, contentDescription = null) },
             title = { Text(if (markPaid) "Mark ${b.name} paid?" else "Mark ${b.name} unpaid?") },
             text = {
-                Text(
+                Column {
+                    Text(
+                        if (markPaid) {
+                            "${Money.inr(b.amount)} will no longer count towards what ${person.name} owes."
+                        } else {
+                            "${Money.inr(b.amount)} will count towards what ${person.name} owes again."
+                        },
+                    )
                     if (markPaid) {
-                        "${Money.inr(b.amount)} will no longer count towards what ${person.name} owes."
-                    } else {
-                        "${Money.inr(b.amount)} will count towards what ${person.name} owes again."
-                    },
-                )
+                        Spacer(Modifier.height(12.dp))
+                        PaymentCommentField(note, { note = it })
+                    }
+                }
             },
             confirmButton = {
                 TextButton(onClick = {
-                    onSetBorrowingPaid(b.id, markPaid)
+                    onSetBorrowingPaid(b.id, markPaid, note.trim().ifEmpty { null })
                     togglingId = null
                 }) { Text(if (markPaid) "Mark paid" else "Mark unpaid") }
             },
@@ -244,8 +253,8 @@ fun PersonLoansScreen(
             plan = pendingPlan,
             request = pending,
             today = today,
-            onConfirm = { numbers, paid ->
-                onSetPaid(pending.loanId, numbers, paid)
+            onConfirm = { numbers, paid, note ->
+                onSetPaid(pending.loanId, numbers, paid, note)
                 paidRequest = null
             },
             onDismiss = { paidRequest = null },
@@ -272,6 +281,9 @@ private fun BorrowingCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                if (paidOn != null && borrowing.paidNote != null) {
+                    PaidNote(borrowing.paidNote, Modifier.padding(top = 2.dp))
+                }
                 if (due != null && paidOn == null) {
                     val thisMonth = YearMonth.from(due) == YearMonth.from(today)
                     val overdue = due.isBefore(today)
@@ -339,6 +351,7 @@ private fun BorrowingDialog(
     var amount by rememberSaveable { mutableStateOf(existing?.amount?.let(::amountText).orEmpty()) }
     var epochDay by rememberSaveable { mutableLongStateOf(existing?.epochDay ?: today.toEpochDay()) }
     var dueEpochDay by rememberSaveable { mutableStateOf(existing?.dueEpochDay) }
+    var paidNote by rememberSaveable { mutableStateOf(existing?.paidNote.orEmpty()) }
     var pickDate by rememberSaveable { mutableStateOf(false) }
     var pickDue by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
@@ -356,6 +369,9 @@ private fun BorrowingDialog(
                 amount = value,
                 createdAt = existing?.createdAt ?: System.currentTimeMillis(),
                 dueEpochDay = dueEpochDay,
+                // Editing keeps it paid (or unpaid) as it was.
+                paidEpochDay = existing?.paidEpochDay,
+                paidNote = if (existing?.isPaid == true) paidNote.trim().ifEmpty { null } else null,
             ),
         )
     }
@@ -392,6 +408,7 @@ private fun BorrowingDialog(
                     onClick = { pickDue = true },
                     emptyText = "No due date",
                 )
+                if (existing?.isPaid == true) PaymentCommentField(paidNote, { paidNote = it })
                 if (existing != null) {
                     TextButton(
                         onClick = { confirmDelete = true },

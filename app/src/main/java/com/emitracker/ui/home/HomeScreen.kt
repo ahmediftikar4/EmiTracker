@@ -83,7 +83,7 @@ fun HomeScreen(
     today: LocalDate,
     onAddLoan: () -> Unit,
     onOpenLoan: (String) -> Unit,
-    onSetPaid: (loanId: String, numbers: Set<Int>, paid: Boolean) -> Unit,
+    onSetPaid: (loanId: String, numbers: Set<Int>, paid: Boolean, note: String?) -> Unit,
     onShare: (loanId: String) -> Unit,
     onAbout: () -> Unit,
     /** Person id -> name, to label each loan card. */
@@ -141,8 +141,8 @@ fun HomeScreen(
             plan = pendingPlan,
             request = pending,
             today = today,
-            onConfirm = { numbers, paid ->
-                onSetPaid(pending.loanId, numbers, paid)
+            onConfirm = { numbers, paid, note ->
+                onSetPaid(pending.loanId, numbers, paid, note)
                 paidRequest = null
             },
             onDismiss = { paidRequest = null },

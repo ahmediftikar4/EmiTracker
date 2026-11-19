@@ -47,6 +47,25 @@ data class Loan(
     val paidInstallments: Set<Int>? = null,
     /** The person this loan is for ([Person.id]); null when it isn't attached to anyone. */
     val personId: String? = null,
+    /** Optional comments on paid EMIs ("Paid in cash"), by EMI number. */
+    val paidNotes: Map<Int, String> = emptyMap(),
 ) {
     val firstEmiDate: LocalDate get() = LocalDate.ofEpochDay(firstEmiEpochDay)
+}
+
+/**
+ * This loan with EMIs [numbers] marked paid or unpaid. A [note] given when marking paid is kept for
+ * each of them (a blank one leaves any earlier notes alone); marking unpaid drops their notes.
+ */
+fun Loan.withPaid(numbers: Set<Int>, paid: Boolean, note: String? = null): Loan {
+    val current = paidInstallments.orEmpty()
+    val cleanNote = note?.trim().orEmpty()
+    return copy(
+        paidInstallments = (if (paid) current + numbers else current - numbers).toSortedSet(),
+        paidNotes = when {
+            !paid -> paidNotes - numbers
+            cleanNote.isNotEmpty() -> paidNotes + numbers.associateWith { cleanNote }
+            else -> paidNotes
+        },
+    )
 }

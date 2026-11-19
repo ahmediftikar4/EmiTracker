@@ -85,4 +85,37 @@ class PersonTest {
         assertNull(parseBorrowedAmount("0"))
         assertNull(parseBorrowedAmount("1.2.3"))
     }
+
+    @Test
+    fun `EMI payment comments are kept when paid and dropped when unpaid`() {
+        val loan = loan("a", null).withPaid(setOf(1, 2), paid = true, note = "  Paid in cash ")
+        assertEquals(setOf(1, 2), loan.paidInstallments)
+        assertEquals(mapOf(1 to "Paid in cash", 2 to "Paid in cash"), loan.paidNotes)
+
+        // A later payment without a comment leaves the earlier comments alone.
+        val more = loan.withPaid(setOf(3), paid = true, note = " ")
+        assertEquals(setOf(1, 2, 3), more.paidInstallments)
+        assertEquals(setOf(1, 2), more.paidNotes.keys)
+
+        val undone = more.withPaid(setOf(2), paid = false)
+        assertEquals(setOf(1, 3), undone.paidInstallments)
+        assertEquals(mapOf(1 to "Paid in cash"), undone.paidNotes)
+
+        // Saved and loaded with the comments; loans saved before comments existed have none.
+        val back = json.decodeFromString<Loan>(Json { encodeDefaults = true }.encodeToString(undone))
+        assertEquals(undone, back)
+        assertTrue(loan("b", null).paidNotes.isEmpty())
+    }
+
+    @Test
+    fun `other due comments are kept when paid and dropped when unpaid`() {
+        val day = LocalDate.of(2026, 10, 1)
+        val person = Person("1", "Asha").withBorrowing(Borrowing("a", "Rent", day.toEpochDay(), 500.0))
+        val paid = person.withBorrowingPaid("a", day, "  Paid to my account ")
+        assertEquals("Paid to my account", paid.borrowings.single().paidNote)
+        assertNull(person.withBorrowingPaid("a", day, "  ").borrowings.single().paidNote)
+        val unpaid = paid.withBorrowingPaid("a", null, "ignored")
+        assertNull(unpaid.borrowings.single().paidNote)
+        assertNull(unpaid.borrowings.single().paidEpochDay)
+    }
 }

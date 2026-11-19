@@ -39,6 +39,9 @@ class PeopleRepository(context: Context) {
 
     suspend fun delete(id: String) = update { list -> list.filterNot { it.id == id } }
 
+    /** Replaces every person (used by Import). */
+    suspend fun replaceAll(people: List<Person>) = update { people }
+
     /** Changes one person; does nothing if they have been deleted. */
     suspend fun updatePerson(id: String, transform: (Person) -> Person) =
         update { list -> list.map { if (it.id == id) transform(it) else it } }

@@ -32,6 +32,8 @@ data class Borrowing(
     val dueEpochDay: Long? = null,
     /** The day it was marked paid, as [LocalDate.toEpochDay]; null while it is unpaid. */
     val paidEpochDay: Long? = null,
+    /** Optional comment given when it was marked paid ("Paid in cash"). */
+    val paidNote: String? = null,
 ) {
     val date: LocalDate get() = LocalDate.ofEpochDay(epochDay)
     val dueDate: LocalDate? get() = dueEpochDay?.let(LocalDate::ofEpochDay)
@@ -47,9 +49,20 @@ fun Person.withBorrowing(borrowing: Borrowing): Person =
         copy(borrowings = borrowings + borrowing)
     }
 
-/** Marks one borrowing paid on [paidOn], or unpaid when [paidOn] is null. */
-fun Person.withBorrowingPaid(id: String, paidOn: LocalDate?): Person =
-    copy(borrowings = borrowings.map { if (it.id == id) it.copy(paidEpochDay = paidOn?.toEpochDay()) else it })
+/** Marks one borrowing paid on [paidOn] with an optional [note], or unpaid (and note-less) when [paidOn] is null. */
+fun Person.withBorrowingPaid(id: String, paidOn: LocalDate?, note: String? = null): Person =
+    copy(
+        borrowings = borrowings.map {
+            if (it.id != id) {
+                it
+            } else {
+                it.copy(
+                    paidEpochDay = paidOn?.toEpochDay(),
+                    paidNote = note?.trim()?.takeIf { paidOn != null && it.isNotEmpty() },
+                )
+            }
+        },
+    )
 
 fun Person.withoutBorrowing(id: String): Person = copy(borrowings = borrowings.filterNot { it.id == id })
 

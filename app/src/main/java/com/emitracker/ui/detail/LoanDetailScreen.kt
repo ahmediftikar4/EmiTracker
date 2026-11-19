@@ -79,6 +79,7 @@ import com.emitracker.domain.LoanPlan
 import com.emitracker.domain.LoanProgress
 import com.emitracker.domain.Money
 import com.emitracker.ui.components.AmountRow
+import com.emitracker.ui.components.PaidNote
 import com.emitracker.ui.components.BreakdownBar
 import com.emitracker.ui.components.CostBreakdown
 import com.emitracker.ui.components.LoanOverview
@@ -100,7 +101,7 @@ fun LoanDetailScreen(
     onBack: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
-    onSetPaid: (numbers: Set<Int>, paid: Boolean) -> Unit,
+    onSetPaid: (numbers: Set<Int>, paid: Boolean, note: String?) -> Unit,
     /** Share an EMI as an image; null means the next unpaid one. */
     onShare: (installmentNumber: Int?) -> Unit,
     /** Share the whole loan as one image (top-bar button). */
@@ -192,6 +193,7 @@ fun LoanDetailScreen(
                         onClick = { expanded = if (row.number in expanded) expanded - row.number else expanded + row.number },
                         onTogglePaid = { request(row, markPaid = !plan.isPaid(row)) },
                         onShare = { onShare(row.number) },
+                        paidNote = plan.loan.paidNotes[row.number]?.takeIf { plan.isPaid(row) },
                     )
                 }
             }
@@ -203,8 +205,8 @@ fun LoanDetailScreen(
             plan = plan,
             request = pending,
             today = today,
-            onConfirm = { numbers, paid ->
-                onSetPaid(numbers, paid)
+            onConfirm = { numbers, paid, note ->
+                onSetPaid(numbers, paid, note)
                 paidRequest = null
             },
             onDismiss = { paidRequest = null },
@@ -422,6 +424,7 @@ private fun ScheduleRow(
     onClick: () -> Unit,
     onTogglePaid: () -> Unit,
     onShare: () -> Unit,
+    paidNote: String? = null,
 ) {
     val paid = status == InstallmentStatus.PAID
     val overdue = status == InstallmentStatus.OVERDUE
@@ -522,7 +525,7 @@ private fun ScheduleRow(
             style = style,
         )
         AnimatedVisibility(visibleState = details, enter = Motion.expand, exit = Motion.collapse) {
-            InstallmentDetail(row, status, onTogglePaid, onShare)
+            InstallmentDetail(row, status, onTogglePaid, onShare, paidNote)
         }
     }
 }
@@ -533,6 +536,7 @@ private fun InstallmentDetail(
     status: InstallmentStatus,
     onTogglePaid: () -> Unit,
     onShare: () -> Unit,
+    paidNote: String?,
 ) {
     val colors = LocalBreakdownColors.current
     Column(
@@ -561,6 +565,7 @@ private fun InstallmentDetail(
                 },
             )
         }
+        if (paidNote != null) PaidNote(paidNote, Modifier.padding(bottom = 4.dp))
         AmountRow("Principal", Money.inr(row.principal), dot = colors.principal)
         AmountRow("Interest", Money.inr(row.interest), dot = colors.interest)
         AmountRow("EMI (principal + interest)", Money.inr(row.emi))
