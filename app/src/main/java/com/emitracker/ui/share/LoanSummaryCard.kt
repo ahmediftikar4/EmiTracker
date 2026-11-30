@@ -197,7 +197,8 @@ private fun Repayment(plan: LoanPlan, today: LocalDate) {
             val next = progress.next
             Text(
                 if (next != null) {
-                    "Next EMI: ${Money.inr(next.total)} · #${next.number} · " +
+                    val amount = if (plan.partPaid(next) > 0) "${Money.inr(plan.leftToPay(next))} left" else Money.inr(next.total)
+                    "Next EMI: $amount · #${next.number} · " +
                         "${if (next.dueDate.isBefore(today)) "was due" else "due"} ${Dates.day(next.dueDate)}"
                 } else {
                     "Loan closed: all ${progress.totalCount} EMIs paid"

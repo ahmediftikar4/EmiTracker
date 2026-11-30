@@ -79,9 +79,9 @@ fun reminderText(plan: LoanPlan, installment: Installment?, today: LocalDate): S
     val count = plan.installments.size
     if (installment == null) return "All $count EMIs paid"
     val amount = if (showTotalDueNow(plan, installment, today)) {
-        dueNow(plan, installment, today).sumOf { it.total }
+        dueNow(plan, installment, today).sumOf(plan::leftToPay)
     } else {
-        installment.total
+        plan.leftToPay(installment).takeIf { !plan.isPaid(installment) } ?: installment.total
     }
     return "EMI ${installment.number} of $count · ${Money.inr(amount)} to pay"
 }

@@ -116,6 +116,7 @@ fun EmiApp(vm: LoansViewModel = viewModel()) {
                 onAddLoan = { go.to(Routes.edit()) },
                 onOpenLoan = { go.to(Routes.detail(it)) },
                 onSetPaid = vm::setPaid,
+                onPartPayment = vm::addPartPayment,
                 onShare = { go.to(Routes.share(it)) },
                 onAbout = { go.to(Routes.ABOUT) },
                 personNames = personNames,
@@ -146,10 +147,12 @@ fun EmiApp(vm: LoansViewModel = viewModel()) {
                 onBack = go::back,
                 onOpenLoan = { go.to(Routes.detail(it)) },
                 onSetPaid = vm::setPaid,
+                onPartPayment = vm::addPartPayment,
                 onShare = { go.to(Routes.share(it)) },
                 onSaveBorrowing = { vm.saveBorrowing(person.id, it) },
                 onDeleteBorrowing = { vm.deleteBorrowing(person.id, it) },
                 onSetBorrowingPaid = { id, paid, note -> vm.setBorrowingPaid(person.id, id, paid, note) },
+                onBorrowingPartPayment = { id, amount, note -> vm.addBorrowingPartPayment(person.id, id, amount, note) },
                 onSharePerson = { go.to(Routes.personShare(person.id)) },
             )
         }
@@ -183,6 +186,7 @@ fun EmiApp(vm: LoansViewModel = viewModel()) {
                     }
                 },
                 onSetPaid = { numbers, paid, note -> vm.setPaid(plan.loan.id, numbers, paid, note) },
+                onPartPayment = { number, amount, note -> vm.addPartPayment(plan.loan.id, number, amount, note) },
                 onShare = { number -> go.to(Routes.share(plan.loan.id, number)) },
                 onShareLoan = { go.to(Routes.summary(plan.loan.id)) },
                 personName = plan.loan.personId?.let(personNames::get),

@@ -78,6 +78,7 @@ import com.emitracker.domain.InstallmentStatus
 import com.emitracker.domain.LoanPlan
 import com.emitracker.domain.LoanProgress
 import com.emitracker.domain.Money
+import com.emitracker.domain.PartPayment
 import com.emitracker.ui.components.AmountRow
 import com.emitracker.ui.components.PaidNote
 import com.emitracker.ui.components.BreakdownBar
@@ -102,6 +103,7 @@ fun LoanDetailScreen(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     onSetPaid: (numbers: Set<Int>, paid: Boolean, note: String?) -> Unit,
+    onPartPayment: (number: Int, amount: Double, note: String?) -> Unit,
     /** Share an EMI as an image; null means the next unpaid one. */
     onShare: (installmentNumber: Int?) -> Unit,
     /** Share the whole loan as one image (top-bar button). */
@@ -194,6 +196,9 @@ fun LoanDetailScreen(
                         onTogglePaid = { request(row, markPaid = !plan.isPaid(row)) },
                         onShare = { onShare(row.number) },
                         paidNote = plan.loan.paidNotes[row.number]?.takeIf { plan.isPaid(row) },
+                        partPayments = plan.partPayments(row),
+                        leftToPay = plan.leftToPay(row),
+                        onClearParts = { request(row, markPaid = false) },
                     )
                 }
             }
@@ -207,6 +212,10 @@ fun LoanDetailScreen(
             today = today,
             onConfirm = { numbers, paid, note ->
                 onSetPaid(numbers, paid, note)
+                paidRequest = null
+            },
+            onPartPayment = { number, amount, note ->
+                onPartPayment(number, amount, note)
                 paidRequest = null
             },
             onDismiss = { paidRequest = null },
@@ -294,7 +303,7 @@ private fun ProgressCard(plan: LoanPlan, progress: LoanProgress, today: LocalDat
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        "Next: ${Money.inr(next.total)}",
+                        if (plan.partPaid(next) > 0) "Next: ${Money.inr(plan.leftToPay(next))} left" else "Next: ${Money.inr(next.total)}",
                         style = MaterialTheme.typography.bodyLarge.merge(Numeric),
                         color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.Medium,
@@ -425,6 +434,9 @@ private fun ScheduleRow(
     onTogglePaid: () -> Unit,
     onShare: () -> Unit,
     paidNote: String? = null,
+    partPayments: List<PartPayment> = emptyList(),
+    leftToPay: Double = 0.0,
+    onClearParts: () -> Unit = {},
 ) {
     val paid = status == InstallmentStatus.PAID
     val overdue = status == InstallmentStatus.OVERDUE
@@ -525,7 +537,7 @@ private fun ScheduleRow(
             style = style,
         )
         AnimatedVisibility(visibleState = details, enter = Motion.expand, exit = Motion.collapse) {
-            InstallmentDetail(row, status, onTogglePaid, onShare, paidNote)
+            InstallmentDetail(row, status, onTogglePaid, onShare, paidNote, partPayments, leftToPay, onClearParts)
         }
     }
 }
@@ -537,8 +549,12 @@ private fun InstallmentDetail(
     onTogglePaid: () -> Unit,
     onShare: () -> Unit,
     paidNote: String?,
+    partPayments: List<PartPayment>,
+    leftToPay: Double,
+    onClearParts: () -> Unit,
 ) {
     val colors = LocalBreakdownColors.current
+    val partlyPaid = status != InstallmentStatus.PAID && partPayments.isNotEmpty()
     Column(
         Modifier
             .fillMaxWidth()
@@ -552,16 +568,21 @@ private fun InstallmentDetail(
                 modifier = Modifier.weight(1f),
             )
             Text(
-                when (status) {
-                    InstallmentStatus.PAID -> "Paid"
-                    InstallmentStatus.OVERDUE -> "Overdue"
-                    InstallmentStatus.UPCOMING -> "Not paid yet"
+                when {
+                    partlyPaid && status == InstallmentStatus.OVERDUE -> "Overdue · part paid"
+                    partlyPaid -> "Part paid"
+                    else -> when (status) {
+                        InstallmentStatus.PAID -> "Paid"
+                        InstallmentStatus.OVERDUE -> "Overdue"
+                        InstallmentStatus.UPCOMING -> "Not paid yet"
+                    }
                 },
                 style = MaterialTheme.typography.labelLarge,
-                color = when (status) {
-                    InstallmentStatus.PAID -> MaterialTheme.colorScheme.primary
-                    InstallmentStatus.OVERDUE -> MaterialTheme.colorScheme.error
-                    InstallmentStatus.UPCOMING -> MaterialTheme.colorScheme.onSurfaceVariant
+                color = when {
+                    status == InstallmentStatus.PAID -> MaterialTheme.colorScheme.primary
+                    status == InstallmentStatus.OVERDUE -> MaterialTheme.colorScheme.error
+                    partlyPaid -> MaterialTheme.colorScheme.tertiary
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
                 },
             )
         }
@@ -574,6 +595,18 @@ private fun InstallmentDetail(
         if (row.feeGst > 0) AmountRow("GST on processing fee", Money.inr(row.feeGst), dot = colors.gst)
         if (row.otherCharge > 0) AmountRow("Other charges", Money.inr(row.otherCharge), dot = colors.charges)
         AmountRow("Total payment", Money.inr(row.total), emphasize = true)
+        // Part payments, oldest first, each with its date and comment.
+        partPayments.forEach { p ->
+            AmountRow(
+                "Part paid ${Dates.day(p.date)}",
+                "−" + Money.inr(p.amount),
+                note = p.note,
+            )
+        }
+        if (partlyPaid) {
+            AmountRow("Left to pay", Money.inr(leftToPay), emphasize = true)
+            TextButton(onClick = onClearParts, modifier = Modifier.align(Alignment.End)) { Text("Clear part payments") }
+        }
         AmountRow("Principal left after this", Money.inr(row.balance))
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

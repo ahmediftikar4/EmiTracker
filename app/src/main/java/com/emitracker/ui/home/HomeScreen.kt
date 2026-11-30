@@ -84,6 +84,7 @@ fun HomeScreen(
     onAddLoan: () -> Unit,
     onOpenLoan: (String) -> Unit,
     onSetPaid: (loanId: String, numbers: Set<Int>, paid: Boolean, note: String?) -> Unit,
+    onPartPayment: (loanId: String, number: Int, amount: Double, note: String?) -> Unit,
     onShare: (loanId: String) -> Unit,
     onAbout: () -> Unit,
     /** Person id -> name, to label each loan card. */
@@ -143,6 +144,10 @@ fun HomeScreen(
             today = today,
             onConfirm = { numbers, paid, note ->
                 onSetPaid(pending.loanId, numbers, paid, note)
+                paidRequest = null
+            },
+            onPartPayment = { number, amount, note ->
+                onPartPayment(pending.loanId, number, amount, note)
                 paidRequest = null
             },
             onDismiss = { paidRequest = null },
@@ -256,7 +261,7 @@ private fun SummaryCard(
                 when {
                     dueThisMonth.isEmpty() -> "Nothing due this month"
                     unpaidThisMonth.isEmpty() -> if (dueThisMonth.size == 1) "Paid" else "All ${dueThisMonth.size} paid"
-                    else -> "${Money.inr(unpaidThisMonth.sumOf { it.second.total })} still to pay · " +
+                    else -> "${Money.inr(unpaidThisMonth.sumOf { (plan, it) -> plan.leftToPay(it) })} still to pay · " +
                         "${plural(unpaidThisMonth.size, "EMI")} incl. GST"
                 },
                 style = MaterialTheme.typography.bodySmall,
@@ -275,7 +280,7 @@ private fun SummaryCard(
                         Icon(Icons.Default.Warning, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            "${plural(overdue.size, "EMI")} overdue · ${Money.inr(overdue.sumOf { it.total })}",
+                            "${plural(overdue.size, "EMI")} overdue · ${Money.inr(summary.overdueAmount)}",
                             style = MaterialTheme.typography.labelLarge,
                         )
                     }
@@ -384,6 +389,8 @@ private class MonthSummary(
     val dueThisMonth: List<Pair<LoanPlan, Installment>>,
     val unpaidThisMonth: List<Pair<LoanPlan, Installment>>,
     val overdue: List<Installment>,
+    /** Left to pay on [overdue], net of part payments. */
+    val overdueAmount: Double,
     val outstanding: Double,
     val remaining: Double,
     val monthName: String,
@@ -399,6 +406,7 @@ private class MonthSummary(
                 dueThisMonth = due,
                 unpaidThisMonth = due.filterNot { (plan, installment) -> plan.isPaid(installment) },
                 overdue = progress.flatMap { it.overdue },
+                overdueAmount = progress.sumOf { it.overdueAmount },
                 outstanding = progress.sumOf { it.outstandingPrincipal },
                 remaining = progress.sumOf { it.remainingPayable },
                 monthName = thisMonth.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH),
@@ -475,7 +483,7 @@ private fun LoanCard(
                 Spacer(Modifier.width(12.dp))
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
-                        Money.inr(next?.total ?: plan.emi),
+                        Money.inr(next?.let(plan::leftToPay) ?: plan.emi),
                         style = MaterialTheme.typography.titleMedium.merge(Numeric),
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -483,6 +491,7 @@ private fun LoanCard(
                         when {
                             next == null -> "EMI"
                             nextOverdue -> "overdue"
+                            plan.partPaid(next) > 0 -> "left on next EMI"
                             else -> "next EMI"
                         },
                         style = MaterialTheme.typography.bodySmall,

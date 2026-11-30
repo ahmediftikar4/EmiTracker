@@ -8,6 +8,7 @@ import androidx.core.util.writeText
 import com.emitracker.domain.Loan
 import com.emitracker.domain.LoanCalculator
 import com.emitracker.domain.withPaid
+import com.emitracker.domain.withPartPayment
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -48,6 +49,15 @@ class LoanRepository(context: Context) {
     }
 
     suspend fun delete(id: String) = update { list -> list.filterNot { it.id == id } }
+
+    /** Records a part payment towards EMI [number] of loan [id]; it becomes paid once fully covered. */
+    suspend fun addPartPayment(id: String, number: Int, amount: Double, note: String?) = update { list ->
+        list.map { loan ->
+            if (loan.id != id) return@map loan
+            val emi = LoanCalculator.plan(loan)?.installments?.firstOrNull { it.number == number } ?: return@map loan
+            loan.withPartPayment(number, emi.total, amount, LocalDate.now(), note)
+        }
+    }
 
     /** Replaces every loan (used by Import), converting old-style loans the same way loading does. */
     suspend fun replaceAll(loans: List<Loan>) = update { loans.map(::withPaidTracking) }

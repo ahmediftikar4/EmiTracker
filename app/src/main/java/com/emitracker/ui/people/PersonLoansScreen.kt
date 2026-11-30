@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -19,6 +21,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
@@ -57,10 +60,12 @@ import com.emitracker.domain.Money
 import com.emitracker.domain.Person
 import com.emitracker.domain.monthDue
 import com.emitracker.domain.parseBorrowedAmount
-import com.emitracker.ui.components.PaidRequest
 import com.emitracker.ui.components.PaidNote
+import com.emitracker.ui.components.PaidRequest
 import com.emitracker.ui.components.PaidRequestDialog
+import com.emitracker.ui.components.PaymentAmountChoice
 import com.emitracker.ui.components.PaymentCommentField
+import com.emitracker.ui.components.validPartAmount
 import com.emitracker.ui.edit.DateField
 import com.emitracker.ui.edit.MILLIS_PER_DAY
 import com.emitracker.ui.home.LoanList
@@ -83,10 +88,12 @@ fun PersonLoansScreen(
     onBack: () -> Unit,
     onOpenLoan: (String) -> Unit,
     onSetPaid: (loanId: String, numbers: Set<Int>, paid: Boolean, note: String?) -> Unit,
+    onPartPayment: (loanId: String, number: Int, amount: Double, note: String?) -> Unit,
     onShare: (loanId: String) -> Unit,
     onSaveBorrowing: (Borrowing) -> Unit,
     onDeleteBorrowing: (String) -> Unit,
     onSetBorrowingPaid: (borrowingId: String, paid: Boolean, note: String?) -> Unit,
+    onBorrowingPartPayment: (borrowingId: String, amount: Double, note: String?) -> Unit,
     onSharePerson: () -> Unit,
 ) {
     var paidRequest by remember { mutableStateOf<PaidRequest?>(null) }
@@ -94,6 +101,8 @@ fun PersonLoansScreen(
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
     // The other due waiting for a paid/unpaid confirmation.
     var togglingId by rememberSaveable { mutableStateOf<String?>(null) }
+    // The part-paid other due whose part payments are about to be cleared.
+    var clearingId by rememberSaveable { mutableStateOf<String?>(null) }
     // Latest first; entries on the same day in the order they were added.
     val borrowings = remember(person.borrowings) {
         person.borrowings.sortedWith(compareByDescending<Borrowing> { it.epochDay }.thenByDescending { it.createdAt })
@@ -170,6 +179,7 @@ fun PersonLoansScreen(
                                 today,
                                 onClick = { editingId = borrowing.id },
                                 onTogglePaid = { togglingId = borrowing.id },
+                                onClearParts = { clearingId = borrowing.id },
                                 modifier = Modifier.animateItem(),
                             )
                         }
@@ -184,6 +194,7 @@ fun PersonLoansScreen(
                                 today,
                                 onClick = { editingId = borrowing.id },
                                 onTogglePaid = { togglingId = borrowing.id },
+                                onClearParts = { clearingId = borrowing.id },
                                 modifier = Modifier.animateItem(),
                             )
                         }
@@ -217,32 +228,72 @@ fun PersonLoansScreen(
     person.borrowings.firstOrNull { it.id == togglingId }?.let { b ->
         val markPaid = !b.isPaid
         var note by rememberSaveable(b.id) { mutableStateOf("") }
+        var part by rememberSaveable(b.id) { mutableStateOf(false) }
+        var partText by rememberSaveable(b.id) { mutableStateOf("") }
+        val partAmount = validPartAmount(partText, b.leftToPay)
         AlertDialog(
             onDismissRequest = { togglingId = null },
             icon = { Icon(if (markPaid) Icons.Default.CheckCircle else Icons.Default.Check, contentDescription = null) },
             title = { Text(if (markPaid) "Mark ${b.name} paid?" else "Mark ${b.name} unpaid?") },
             text = {
-                Column {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
                     Text(
-                        if (markPaid) {
-                            "${Money.inr(b.amount)} will no longer count towards what ${person.name} owes."
-                        } else {
-                            "${Money.inr(b.amount)} will count towards what ${person.name} owes again."
+                        when {
+                            markPaid -> "${b.name}: ${Money.inr(b.amount)} owed by ${person.name}."
+                            b.partPayments.isNotEmpty() ->
+                                "${Money.inr(b.amount)} will count towards what ${person.name} owes again, " +
+                                    "and its part payments are removed."
+                            else -> "${Money.inr(b.amount)} will count towards what ${person.name} owes again."
                         },
                     )
                     if (markPaid) {
+                        Spacer(Modifier.height(12.dp))
+                        PaymentAmountChoice(
+                            left = b.leftToPay,
+                            alreadyPaid = b.partPaid,
+                            part = part,
+                            onPartChange = { part = it },
+                            amountText = partText,
+                            onAmountTextChange = { partText = it },
+                        )
                         Spacer(Modifier.height(12.dp))
                         PaymentCommentField(note, { note = it })
                     }
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    onSetBorrowingPaid(b.id, markPaid, note.trim().ifEmpty { null })
-                    togglingId = null
-                }) { Text(if (markPaid) "Mark paid" else "Mark unpaid") }
+                TextButton(
+                    enabled = !markPaid || !part || partAmount != null,
+                    onClick = {
+                        val cleanNote = note.trim().ifEmpty { null }
+                        if (markPaid && part) {
+                            partAmount?.let { onBorrowingPartPayment(b.id, it, cleanNote) }
+                        } else {
+                            onSetBorrowingPaid(b.id, markPaid, cleanNote)
+                        }
+                        togglingId = null
+                    },
+                ) { Text(if (!markPaid) "Mark unpaid" else if (part) "Save payment" else "Mark paid") }
             },
             dismissButton = { TextButton(onClick = { togglingId = null }) { Text("Cancel") } },
+        )
+    }
+
+    person.borrowings.firstOrNull { it.id == clearingId }?.let { b ->
+        AlertDialog(
+            onDismissRequest = { clearingId = null },
+            icon = { Icon(Icons.Default.Refresh, contentDescription = null) },
+            title = { Text("Clear part payments for ${b.name}?") },
+            text = {
+                Text("The ${Money.inr(b.partPaid)} paid so far will be removed, and the full ${Money.inr(b.amount)} will count as owed again.")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onSetBorrowingPaid(b.id, false, null)
+                    clearingId = null
+                }) { Text("Clear") }
+            },
+            dismissButton = { TextButton(onClick = { clearingId = null }) { Text("Cancel") } },
         )
     }
 
@@ -257,6 +308,10 @@ fun PersonLoansScreen(
                 onSetPaid(pending.loanId, numbers, paid, note)
                 paidRequest = null
             },
+            onPartPayment = { number, amount, note ->
+                onPartPayment(pending.loanId, number, amount, note)
+                paidRequest = null
+            },
             onDismiss = { paidRequest = null },
         )
     }
@@ -268,10 +323,12 @@ private fun BorrowingCard(
     today: LocalDate,
     onClick: () -> Unit,
     onTogglePaid: () -> Unit,
+    onClearParts: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val due = borrowing.dueDate
     val paidOn = borrowing.paidDate
+    val partlyPaid = paidOn == null && borrowing.partPaid > 0
     ElevatedCard(onClick = onClick, modifier = modifier.fillMaxWidth()) {
         Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -283,6 +340,15 @@ private fun BorrowingCard(
                 )
                 if (paidOn != null && borrowing.paidNote != null) {
                     PaidNote(borrowing.paidNote, Modifier.padding(top = 2.dp))
+                }
+                if (partlyPaid) {
+                    Text(
+                        "${Money.inr(borrowing.partPaid)} paid · ${Money.inr(borrowing.leftToPay)} left",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.tertiary,
+                    )
+                    // The latest part payment's comment, if it has one.
+                    borrowing.partPayments.lastOrNull()?.note?.let { PaidNote(it, Modifier.padding(top = 2.dp)) }
                 }
                 if (due != null && paidOn == null) {
                     val thisMonth = YearMonth.from(due) == YearMonth.from(today)
@@ -326,6 +392,7 @@ private fun BorrowingCard(
                 )
                 TextButton(onClick = onTogglePaid) { Text("Mark unpaid") }
             } else {
+                if (partlyPaid) TextButton(onClick = onClearParts) { Text("Clear payments") }
                 Spacer(Modifier.weight(1f))
                 TextButton(onClick = onTogglePaid) {
                     Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))

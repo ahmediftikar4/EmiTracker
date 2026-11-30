@@ -49,13 +49,30 @@ data class Loan(
     val personId: String? = null,
     /** Optional comments on paid EMIs ("Paid in cash"), by EMI number. */
     val paidNotes: Map<Int, String> = emptyMap(),
+    /** Part payments towards EMIs not yet fully paid (kept as history once they are), by EMI number. */
+    val partPayments: Map<Int, List<PartPayment>> = emptyMap(),
 ) {
     val firstEmiDate: LocalDate get() = LocalDate.ofEpochDay(firstEmiEpochDay)
 }
 
+/** Some of what was owed, paid on one day, with an optional comment ("Paid in cash"). */
+@Serializable
+data class PartPayment(
+    val amount: Double,
+    /** The day it was paid, as [LocalDate.toEpochDay]. */
+    val epochDay: Long,
+    val note: String? = null,
+) {
+    val date: LocalDate get() = LocalDate.ofEpochDay(epochDay)
+}
+
+/** Within a paisa: part payments that add up to the amount owed settle it. */
+internal fun settles(paid: Double, owed: Double) = paid >= owed - 0.005
+
 /**
  * This loan with EMIs [numbers] marked paid or unpaid. A [note] given when marking paid is kept for
- * each of them (a blank one leaves any earlier notes alone); marking unpaid drops their notes.
+ * each of them (a blank one leaves any earlier notes alone); marking unpaid drops their notes and
+ * any part payments.
  */
 fun Loan.withPaid(numbers: Set<Int>, paid: Boolean, note: String? = null): Loan {
     val current = paidInstallments.orEmpty()
@@ -67,5 +84,18 @@ fun Loan.withPaid(numbers: Set<Int>, paid: Boolean, note: String? = null): Loan 
             cleanNote.isNotEmpty() -> paidNotes + numbers.associateWith { cleanNote }
             else -> paidNotes
         },
+        partPayments = if (paid) partPayments else partPayments - numbers,
     )
+}
+
+/**
+ * This loan with a part payment of [amount] towards EMI [number] (whose full amount is [emiTotal]).
+ * Once the part payments add up to [emiTotal] the EMI is marked paid.
+ */
+fun Loan.withPartPayment(number: Int, emiTotal: Double, amount: Double, paidOn: LocalDate, note: String? = null): Loan {
+    val payment = PartPayment(round2(amount), paidOn.toEpochDay(), note?.trim()?.ifEmpty { null })
+    val payments = partPayments[number].orEmpty() + payment
+    val updated = copy(partPayments = partPayments + (number to payments))
+    // The payment that settles it gives the EMI its paid comment, as marking it paid in full would.
+    return if (settles(payments.sumOf { it.amount }, emiTotal)) updated.withPaid(setOf(number), paid = true, note) else updated
 }

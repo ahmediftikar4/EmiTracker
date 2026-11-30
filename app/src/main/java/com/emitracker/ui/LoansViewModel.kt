@@ -19,6 +19,7 @@ import com.emitracker.domain.encodeBackup
 import com.emitracker.domain.mergeBackup
 import com.emitracker.domain.withBorrowing
 import com.emitracker.domain.withBorrowingPaid
+import com.emitracker.domain.withBorrowingPartPayment
 import com.emitracker.domain.withoutBorrowing
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -78,6 +79,13 @@ class LoansViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { peopleRepository.updatePerson(personId) { it.withBorrowingPaid(borrowingId, paidOn, note) } }
     }
 
+    /** Records a part payment towards an other due, made today. */
+    fun addBorrowingPartPayment(personId: String, borrowingId: String, amount: Double, note: String?) {
+        viewModelScope.launch {
+            peopleRepository.updatePerson(personId) { it.withBorrowingPartPayment(borrowingId, amount, LocalDate.now(), note) }
+        }
+    }
+
     fun deleteBorrowing(personId: String, borrowingId: String) {
         viewModelScope.launch { peopleRepository.updatePerson(personId) { it.withoutBorrowing(borrowingId) } }
     }
@@ -135,5 +143,10 @@ class LoansViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setPaid(id: String, numbers: Set<Int>, paid: Boolean, note: String? = null) {
         viewModelScope.launch { repository.setPaid(id, numbers, paid, note) }
+    }
+
+    /** Records a part payment towards EMI [number] of loan [id], made today. */
+    fun addPartPayment(id: String, number: Int, amount: Double, note: String?) {
+        viewModelScope.launch { repository.addPartPayment(id, number, amount, note) }
     }
 }

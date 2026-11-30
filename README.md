@@ -58,6 +58,11 @@ data. Android 8.0 or newer.
 - **Share a person's month** (share icon on a person's page or their card in People): their EMIs due
   this month, each with the full breakdown, the other dues due this month (name and amount), and the
   total of both. Caption: `Asha · October 2026 · ₹5,251.32 to pay`.
+- **Part payments**: when marking an EMI or an other due paid, choose **Full amount** or
+  **Part payment** and enter what was paid. Several part payments can be recorded, each with its date
+  and an optional comment; once they add up to the full amount it becomes paid. Every "to pay" total,
+  the cards and the share images count only what is left. The schedule itself (and outstanding
+  principal) changes only when an EMI is fully paid. **Clear part payments** undoes them.
 - **Payment comments**: when marking an EMI or an other due paid, add an optional comment
   ("Paid in cash", "Paid to my account", "UPI", "Advance payment" are one tap away, or type your own).
   It shows with the paid status in the schedule and on the due's card, and is never put in share images.

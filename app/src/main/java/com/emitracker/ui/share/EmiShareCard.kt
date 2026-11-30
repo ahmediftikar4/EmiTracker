@@ -115,7 +115,12 @@ private fun DueSection(plan: LoanPlan, installment: Installment, today: LocalDat
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Text(Money.inr(installment.total), style = MaterialTheme.typography.headlineLarge.merge(MoneyLarge))
+        val partPaid = plan.partPaid(installment).takeIf { status != InstallmentStatus.PAID } ?: 0.0
+        // Part paid: the headline is what is left; the breakdown below still shows the whole EMI.
+        Text(
+            Money.inr(if (partPaid > 0) plan.leftToPay(installment) else installment.total),
+            style = MaterialTheme.typography.headlineLarge.merge(MoneyLarge),
+        )
         Spacer(Modifier.height(6.dp))
         StatusPill(status, dueLabel(plan, installment, today))
 
@@ -142,8 +147,12 @@ private fun DueSection(plan: LoanPlan, installment: Installment, today: LocalDat
                 else -> "Total to pay"
             },
             Money.inr(installment.total),
-            emphasize = true,
+            emphasize = partPaid == 0.0,
         )
+        if (partPaid > 0) {
+            AmountRow("Already paid", "−" + Money.inr(partPaid))
+            AmountRow("Left to pay", Money.inr(plan.leftToPay(installment)), emphasize = true)
+        }
         if (showTotalDueNow(plan, installment, today)) {
             Spacer(Modifier.height(12.dp))
             TotalDueNowBox(plan, installment, today)
@@ -173,7 +182,7 @@ private fun TotalDueNowBox(plan: LoanPlan, installment: Installment, today: Loca
                     Spacer(Modifier.width(6.dp))
                     Text(
                         "Also overdue: ${plural(others.size, "EMI")} (${numbersLabel(others.map { it.number })}) · " +
-                            Money.inr(others.sumOf { it.total }),
+                            Money.inr(others.sumOf(plan::leftToPay)),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
@@ -195,7 +204,7 @@ private fun TotalDueNowBox(plan: LoanPlan, installment: Installment, today: Loca
                     )
                 }
                 Text(
-                    Money.inr(due.sumOf { it.total }),
+                    Money.inr(due.sumOf(plan::leftToPay)),
                     style = MaterialTheme.typography.titleLarge.merge(Numeric),
                     fontWeight = FontWeight.Bold,
                 )

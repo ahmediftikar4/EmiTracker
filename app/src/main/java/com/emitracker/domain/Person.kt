@@ -12,8 +12,8 @@ data class Person(
     /** Money this person borrowed outside any loan, in the order it was added. */
     val borrowings: List<Borrowing> = emptyList(),
 ) {
-    /** What they still owe: the other dues not marked paid. */
-    val borrowedTotal: Double get() = borrowings.filterNot { it.isPaid }.sumOf { it.amount }
+    /** What they still owe on their other dues, net of part payments. */
+    val borrowedTotal: Double get() = borrowings.sumOf { it.leftToPay }
 
     /** Every other due, paid or not. */
     val borrowingsTotal: Double get() = borrowings.sumOf { it.amount }
@@ -34,11 +34,19 @@ data class Borrowing(
     val paidEpochDay: Long? = null,
     /** Optional comment given when it was marked paid ("Paid in cash"). */
     val paidNote: String? = null,
+    /** Part payments towards it (kept as history once it is fully paid). */
+    val partPayments: List<PartPayment> = emptyList(),
 ) {
     val date: LocalDate get() = LocalDate.ofEpochDay(epochDay)
     val dueDate: LocalDate? get() = dueEpochDay?.let(LocalDate::ofEpochDay)
     val paidDate: LocalDate? get() = paidEpochDay?.let(LocalDate::ofEpochDay)
     val isPaid: Boolean get() = paidEpochDay != null
+
+    /** How much has been paid in parts. */
+    val partPaid: Double get() = round2(partPayments.sumOf { it.amount })
+
+    /** What is still owed: nothing once paid, otherwise the amount less any part payments. */
+    val leftToPay: Double get() = if (isPaid) 0.0 else round2((amount - partPaid).coerceAtLeast(0.0))
 }
 
 /** [person] with [borrowing] added, or replacing the one with the same id. */
@@ -59,7 +67,28 @@ fun Person.withBorrowingPaid(id: String, paidOn: LocalDate?, note: String? = nul
                 it.copy(
                     paidEpochDay = paidOn?.toEpochDay(),
                     paidNote = note?.trim()?.takeIf { paidOn != null && it.isNotEmpty() },
+                    // Marking unpaid starts over: earlier part payments go too.
+                    partPayments = if (paidOn == null) emptyList() else it.partPayments,
                 )
+            }
+        },
+    )
+
+/**
+ * Records a part payment of [amount] towards one borrowing. Once its part payments add up to the
+ * amount owed it is marked paid on [paidOn], with [note] as its paid comment.
+ */
+fun Person.withBorrowingPartPayment(id: String, amount: Double, paidOn: LocalDate, note: String? = null): Person =
+    copy(
+        borrowings = borrowings.map { b ->
+            if (b.id != id) return@map b
+            val cleanNote = note?.trim()?.ifEmpty { null }
+            val payments = b.partPayments + PartPayment(round2(amount), paidOn.toEpochDay(), cleanNote)
+            val withPayment = b.copy(partPayments = payments)
+            if (settles(payments.sumOf { it.amount }, b.amount)) {
+                withPayment.copy(paidEpochDay = paidOn.toEpochDay(), paidNote = cleanNote)
+            } else {
+                withPayment
             }
         },
     )

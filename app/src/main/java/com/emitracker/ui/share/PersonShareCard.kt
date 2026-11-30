@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.emitracker.domain.Borrowing
 import com.emitracker.domain.Installment
 import com.emitracker.domain.InstallmentStatus
 import com.emitracker.domain.LoanPlan
@@ -115,11 +116,16 @@ private fun EmiBlock(plan: LoanPlan, installment: Installment, today: LocalDate)
         AmountRow(label, Money.inr(amount), dot = dot)
     }
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    val partPaid = plan.partPaid(installment).takeIf { status != InstallmentStatus.PAID } ?: 0.0
     AmountRow(
         if (status == InstallmentStatus.PAID) "Paid" else "EMI total",
         Money.inr(installment.total),
-        emphasize = true,
+        emphasize = partPaid == 0.0,
     )
+    if (partPaid > 0) {
+        AmountRow("Already paid", "−" + Money.inr(partPaid))
+        AmountRow("Left to pay", Money.inr(plan.leftToPay(installment)), emphasize = true)
+    }
 }
 
 /** Unpaid EMIs from earlier months, which are part of the total. */
@@ -145,7 +151,7 @@ private fun OverdueBox(due: MonthDue) {
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.weight(1f),
                     )
-                    Text(Money.inr(installments.sumOf { it.total }), style = MaterialTheme.typography.bodyMedium.merge(Numeric))
+                    Text(Money.inr(installments.sumOf(plan::leftToPay)), style = MaterialTheme.typography.bodyMedium.merge(Numeric))
                 }
             }
         }
@@ -158,9 +164,19 @@ private fun BorrowingsBlock(due: MonthDue) {
     Text("Other dues", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
     Spacer(Modifier.height(4.dp))
     // Still owed from earlier months first, then this month's. Paid ones are listed but not counted.
-    due.overdueBorrowings.forEach { b -> AmountRow(b.name, Money.inr(b.amount), dot = dot, note = "Overdue") }
+    // Part paid ones show what is left, with how much was paid already.
+    fun partNote(b: Borrowing) =
+        if (!b.isPaid && b.partPaid > 0) "${Money.inr(b.partPaid)} of ${Money.inr(b.amount)} paid" else null
+    due.overdueBorrowings.forEach { b ->
+        AmountRow(b.name, Money.inr(b.leftToPay), dot = dot, note = listOfNotNull("Overdue", partNote(b)).joinToString(" · "))
+    }
     due.borrowings.forEach { b ->
-        AmountRow(b.name, Money.inr(b.amount), dot = dot, note = if (b.isPaid) "Paid" else null)
+        AmountRow(
+            b.name,
+            Money.inr(if (b.isPaid) b.amount else b.leftToPay),
+            dot = dot,
+            note = if (b.isPaid) "Paid" else partNote(b),
+        )
     }
     if (due.overdueBorrowings.size + due.borrowings.size > 1 || due.borrowings.any { it.isPaid }) {
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

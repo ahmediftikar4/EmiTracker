@@ -21,11 +21,12 @@ data class MonthDue(
     val unpaidEmis: List<Pair<LoanPlan, Installment>> get() = emis.filterNot { (plan, it) -> plan.isPaid(it) }
 
     /** EMIs still to pay: this month's unpaid ones plus anything overdue from earlier. */
-    val emiToPay: Double get() = round2(unpaidEmis.sumOf { it.second.total } + overdue.sumOf { it.second.total })
+    val emiToPay: Double get() =
+        round2(unpaidEmis.sumOf { (plan, it) -> plan.leftToPay(it) } + overdue.sumOf { (plan, it) -> plan.leftToPay(it) })
     val unpaidBorrowings: List<Borrowing> get() = borrowings.filterNot { it.isPaid }
 
     /** Other dues still to pay: this month's unpaid ones plus unpaid ones from earlier months. */
-    val borrowingsDue: Double get() = round2(unpaidBorrowings.sumOf { it.amount } + overdueBorrowings.sumOf { it.amount })
+    val borrowingsDue: Double get() = round2(unpaidBorrowings.sumOf { it.leftToPay } + overdueBorrowings.sumOf { it.leftToPay })
     val total: Double get() = round2(emiToPay + borrowingsDue)
     val hasBorrowings: Boolean get() = borrowings.isNotEmpty() || overdueBorrowings.isNotEmpty()
     val isEmpty: Boolean get() = emis.isEmpty() && overdue.isEmpty() && !hasBorrowings

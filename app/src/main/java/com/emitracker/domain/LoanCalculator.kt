@@ -37,11 +37,13 @@ data class LoanProgress(
     /** Unpaid EMIs whose due date has passed. */
     val overdue: List<Installment>,
     val outstandingPrincipal: Double,
+    /** Everything still to pay, net of part payments. */
     val remainingPayable: Double,
+    /** What is left to pay on the overdue EMIs, net of part payments. */
+    val overdueAmount: Double,
 ) {
     val isClosed: Boolean get() = paidCount >= totalCount
     val fraction: Float get() = if (totalCount == 0) 1f else paidCount.toFloat() / totalCount
-    val overdueAmount: Double get() = round2(overdue.sumOf { it.total })
 }
 
 data class LoanPlan(
@@ -74,6 +76,16 @@ data class LoanPlan(
     fun isPaid(installment: Installment): Boolean =
         installment.number in loan.paidInstallments.orEmpty()
 
+    /** Part payments made towards [installment] (none once it is fully paid in one go). */
+    fun partPayments(installment: Installment): List<PartPayment> = loan.partPayments[installment.number].orEmpty()
+
+    /** How much of [installment] has been paid in parts. */
+    fun partPaid(installment: Installment): Double = round2(partPayments(installment).sumOf { it.amount })
+
+    /** What is still to pay on [installment]: nothing once paid, otherwise its total less any part payments. */
+    fun leftToPay(installment: Installment): Double =
+        if (isPaid(installment)) 0.0 else round2((installment.total - partPaid(installment)).coerceAtLeast(0.0))
+
     fun status(installment: Installment, today: LocalDate): InstallmentStatus = when {
         isPaid(installment) -> InstallmentStatus.PAID
         installment.dueDate.isBefore(today) -> InstallmentStatus.OVERDUE
@@ -82,14 +94,16 @@ data class LoanPlan(
 
     fun progress(today: LocalDate): LoanProgress {
         val (paid, unpaid) = installments.partition(::isPaid)
+        val overdue = unpaid.filter { it.dueDate.isBefore(today) }
         return LoanProgress(
             paidCount = paid.size,
             totalCount = installments.size,
             next = unpaid.firstOrNull(),
-            overdue = unpaid.filter { it.dueDate.isBefore(today) },
+            overdue = overdue,
             // EMIs can be marked in any order, so subtract exactly the principal that has been paid.
             outstandingPrincipal = round2(totalPrincipal - paid.sumOf { it.principal }),
-            remainingPayable = round2(unpaid.sumOf { it.total }),
+            remainingPayable = round2(unpaid.sumOf(::leftToPay)),
+            overdueAmount = round2(overdue.sumOf(::leftToPay)),
         )
     }
 
