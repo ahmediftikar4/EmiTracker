@@ -27,7 +27,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.emitracker.R
 import com.emitracker.domain.Dates
 import com.emitracker.domain.Installment
@@ -36,7 +35,6 @@ import com.emitracker.domain.LoanPlan
 import com.emitracker.domain.Money
 import com.emitracker.ui.Brand
 import com.emitracker.ui.components.AmountRow
-import com.emitracker.ui.components.IfSiteBadge
 import com.emitracker.ui.components.Stat
 import com.emitracker.ui.components.numbersLabel
 import com.emitracker.ui.components.plural
@@ -289,13 +287,7 @@ internal fun ShareFooter(today: LocalDate) {
             .padding(horizontal = 20.dp, vertical = 14.dp),
     ) {
         Text("Shared from ${Brand.APP_NAME} on ${Dates.day(today)}", style = style, color = color)
-        Spacer(Modifier.height(6.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Made by", style = style, color = color)
-            Spacer(Modifier.width(6.dp))
-            IfSiteBadge(size = 13.sp)
-            Spacer(Modifier.width(6.dp))
-            Text("· ${Brand.DISPLAY_URL}", style = style, color = color)
-        }
+        Spacer(Modifier.height(4.dp))
+        Text("Made by ${Brand.DISPLAY_URL}", style = style, color = color)
     }
 }

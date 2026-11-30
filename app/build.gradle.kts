@@ -19,8 +19,9 @@ android {
         // (minor for new features, patch for fixes). 1.1.0: People, other dues, person sharing.
         // 1.2.0: mark other dues paid or unpaid. 1.3.0: optional comment when marking a payment paid.
         // 1.4.0: export and import all data. 1.5.0: part payments.
-        versionCode = 6
-        versionName = "1.5.0"
+        // 1.5.1: plain "ifsite.in" text instead of the ifSite badge in footers and share images.
+        versionCode = 7
+        versionName = "1.5.1"
     }
 
     buildTypes {

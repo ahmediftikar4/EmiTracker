@@ -11,6 +11,14 @@ For each loan it builds a month-wise schedule split into principal, interest, GS
 <img src="docs/share-image.png" width="190">
 <img src="docs/about.png" width="190">
 </p>
+<p>
+<img src="docs/people.png" width="190">
+<img src="docs/person.png" width="190">
+<img src="docs/person-share.png" width="190">
+<img src="docs/home-dark.png" width="190">
+</p>
+
+*Screenshots use made-up sample data.*
 
 ## Download
 
@@ -38,7 +46,7 @@ data. Android 8.0 or newer.
 - **Overdue tracking**: an unpaid EMI past its due date is flagged as overdue in the schedule, on its
   loan card and in the home summary.
 - **Share as an image** (WhatsApp, SMS or any app). Both images are a fixed 9:16 phone-screen
-  frame and use a dark design with the ifSite footer. Each is sent with a one-line caption.
+  frame and use a dark design with a "Made by ifsite.in" footer. Each is sent with a one-line caption.
   - **EMI reminder** (share icon on a loan card, or "Share" on a month in the schedule): that EMI's
     due date and full breakdown (principal, interest, GST, fees), plus a short loan summary. When more
     is owed than that EMI, it adds **Total due now**, or **Total to pay by <date>** when that includes
@@ -144,9 +152,9 @@ app/src/main/java/com/emitracker/
                "Total due now" logic, and the share screen
   ui/about/    About screen
   ui/brand/    The ifSite logo film (IfSiteFilm) and the launch intro
-  ui/components/  Shared pieces: amount rows, paid/unpaid dialogs, the ifSite badge and footer
+  ui/components/  Shared pieces: amount rows, paid/unpaid dialogs, the "Made by ifsite.in" footer
   ui/Brand.kt  App and maker details (name, links, colours) used across the app
-app/src/main/res/font/  Space Grotesk (Bold, Medium) for the ifSite badge; licensed under the SIL Open
+app/src/main/res/font/  Space Grotesk (Bold, Medium) for the ifSite logo film; licensed under the SIL Open
                         Font License 1.1, see app/src/main/assets/licenses/SpaceGrotesk-OFL.txt
 app/src/test/  Unit tests for the calculator, paid/overdue tracking, formatting, form validation and share captions
 ```
