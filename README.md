@@ -1,9 +1,17 @@
 # EMI Tracker
 
-*Made by [ifSite Consulting](https://ifsite.in/en).*
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+[![Latest release](https://img.shields.io/github/v/release/ahmediftikar4/EmiTracker)](https://github.com/ahmediftikar4/EmiTracker/releases/latest)
+![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84)
+
+*Made by [ifSite Consulting](https://ifsite.in/en). Open source under the [Apache License 2.0](LICENSE).*
 
 An Android app to keep track of all your EMIs: credit-card EMIs, consumer loans, home and car loans.
-For each loan it builds a month-wise schedule split into principal, interest, GST and fees.
+For each loan it builds a month-wise schedule split into principal, interest, GST and fees. It also
+tracks the people your loans are for, money they owe you outside loans, and payments, full or partial.
+
+**Private by design:** no account, no ads, no analytics and no internet permission. Everything stays
+on the phone unless you export a backup or share an image yourself.
 
 <p>
 <img src="docs/home.png" width="190">
@@ -143,18 +151,52 @@ AGP 9.4, compileSdk 37, minSdk 26 (Android 8.0+). Application id `in.ifsite.emit
 
 ```
 app/src/main/java/com/emitracker/
-  domain/      Loan model, LoanCalculator (EMI, rate solve, schedule, IRR), Money/Date formatting
-  data/        LoanRepository: JSON file storage, written atomically
+  domain/      Loan and Person models, LoanCalculator (EMI, rate solve, schedule, IRR), part payments,
+               MonthDue (a person's month), Backup (export format and import merge), Money/Date formatting
+  data/        LoanRepository and PeopleRepository: JSON file storage, written atomically
   ui/home/     Loan list + this month's summary
+  ui/people/   People tab, a person's page, other dues
   ui/detail/   Overview, cost breakdown, progress, month-wise schedule
   ui/edit/     Add/edit form with live calculation (LoanForm holds parsing + validation)
-  ui/share/    Share images (EmiShareCard, LoanSummaryCard), the 9:16 frame, captions and
+  ui/share/    Share images (EmiShareCard, LoanSummaryCard, PersonShareCard), the 9:16 frame, captions and
                "Total due now" logic, and the share screen
-  ui/about/    About screen
+  ui/about/    About screen and the Backup card (export/import)
   ui/brand/    The ifSite logo film (IfSiteFilm) and the launch intro
   ui/components/  Shared pieces: amount rows, paid/unpaid dialogs, the "Made by ifsite.in" footer
   ui/Brand.kt  App and maker details (name, links, colours) used across the app
 app/src/main/res/font/  Space Grotesk (Bold, Medium) for the ifSite logo film; licensed under the SIL Open
                         Font License 1.1, see app/src/main/assets/licenses/SpaceGrotesk-OFL.txt
-app/src/test/  Unit tests for the calculator, paid/overdue tracking, formatting, form validation and share captions
+app/src/test/  Unit tests for the calculator, paid/overdue tracking, part payments, people and other dues,
+               backup import, formatting, form validation and share captions
 ```
+
+## Contributing
+
+Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for how to build, test
+and submit changes, and [SECURITY.md](SECURITY.md) for reporting security problems privately.
+
+## License
+
+Copyright 2026 ifSite Consulting
+
+Licensed under the Apache License, Version 2.0 (the "License"); you may not use this project except
+in compliance with the License. You may obtain a copy of the License in [LICENSE](LICENSE) or at
+<https://www.apache.org/licenses/LICENSE-2.0>.
+
+Unless required by applicable law or agreed to in writing, software distributed under the License is
+distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+implied. See the License for the specific language governing permissions and limitations under the
+License.
+
+The bundled Space Grotesk typeface is licensed separately under the SIL Open Font License 1.1; see
+[NOTICE](NOTICE) and `app/src/main/assets/licenses/SpaceGrotesk-OFL.txt`.
+
+### Trademarks
+
+"ifSite", "ifSite Consulting" and the ifSite logo are trademarks of ifSite Consulting and are not
+covered by the license. If you publish a modified version, give it your own name, icon and
+application id (`applicationId` in `app/build.gradle.kts`) and remove the ifSite branding
+(`ui/Brand.kt`, `ui/brand/`), so it isn't mistaken for the official app.
+
+EMI Tracker is a calculator and record-keeping tool, not financial advice. Check figures against your
+lender's statements.

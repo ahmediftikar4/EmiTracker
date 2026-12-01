@@ -1,0 +1,14 @@
+EMI Tracker
+Copyright 2026 ifSite Consulting
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This product bundles the Space Grotesk typeface (app/src/main/res/font/),
+Copyright 2020 The Space Grotesk Project Authors
+(https://github.com/floriankarsten/space-grotesk), licensed under the
+SIL Open Font License, Version 1.1. The license text is included at
+app/src/main/assets/licenses/SpaceGrotesk-OFL.txt.
+
+"ifSite", "ifSite Consulting" and the ifSite logo are trademarks of
+ifSite Consulting. The Apache License does not grant permission to use them
+(see section 6 of the license).
