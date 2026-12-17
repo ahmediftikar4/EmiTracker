@@ -34,6 +34,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -108,6 +111,8 @@ fun PersonLoansScreen(
         person.borrowings.sortedWith(compareByDescending<Borrowing> { it.epochDay }.thenByDescending { it.createdAt })
     }
     val (unpaid, paid) = remember(borrowings) { borrowings.partition { !it.isPaid } }
+    // Unpaid dues split by who owes whom.
+    val (owedByMe, owedToMe) = remember(unpaid) { unpaid.partition { it.owedByMe } }
     val due = remember(plans, person.borrowings, today) { monthDue(plans, person.borrowings, today) }
 
     Scaffold(
@@ -150,7 +155,7 @@ fun PersonLoansScreen(
                 Text("Nothing for ${person.name} yet", style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Add money they owe you with Add due. To attach a loan, open it, tap edit, " +
+                    "Add money they owe you, or you owe them, with Add due. To attach a loan, open it, tap edit, " +
                         "and choose ${person.name} under Person.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -167,13 +172,29 @@ fun PersonLoansScreen(
                 onAbout = null,
                 padding = padding,
                 borrowedTotal = person.borrowedTotal,
+                owedByMeTotal = person.owedByMeTotal,
                 monthDue = due,
                 moreItems = {
-                    if (unpaid.isNotEmpty()) {
+                    if (owedToMe.isNotEmpty()) {
                         item(key = "borrowings", contentType = "label") {
-                            SectionLabel("Other dues · ${unpaid.size}", Modifier.animateItem())
+                            SectionLabel("Other dues · ${owedToMe.size}", Modifier.animateItem())
                         }
-                        items(unpaid, key = { it.id }, contentType = { "borrowing" }) { borrowing ->
+                        items(owedToMe, key = { it.id }, contentType = { "borrowing" }) { borrowing ->
+                            BorrowingCard(
+                                borrowing,
+                                today,
+                                onClick = { editingId = borrowing.id },
+                                onTogglePaid = { togglingId = borrowing.id },
+                                onClearParts = { clearingId = borrowing.id },
+                                modifier = Modifier.animateItem(),
+                            )
+                        }
+                    }
+                    if (owedByMe.isNotEmpty()) {
+                        item(key = "owed-by-me", contentType = "label") {
+                            SectionLabel("You owe ${person.name} · ${owedByMe.size}", Modifier.animateItem())
+                        }
+                        items(owedByMe, key = { it.id }, contentType = { "borrowing" }) { borrowing ->
                             BorrowingCard(
                                 borrowing,
                                 today,
@@ -186,7 +207,7 @@ fun PersonLoansScreen(
                     }
                     if (paid.isNotEmpty()) {
                         item(key = "paid-borrowings", contentType = "label") {
-                            SectionLabel("Paid other dues · ${paid.size}", Modifier.animateItem())
+                            SectionLabel("Paid dues · ${paid.size}", Modifier.animateItem())
                         }
                         items(paid, key = { it.id }, contentType = { "borrowing" }) { borrowing ->
                             BorrowingCard(
@@ -239,11 +260,11 @@ fun PersonLoansScreen(
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     Text(
                         when {
+                            markPaid && b.owedByMe -> "${b.name}: ${Money.inr(b.amount)} you owe ${person.name}."
                             markPaid -> "${b.name}: ${Money.inr(b.amount)} owed by ${person.name}."
-                            b.partPayments.isNotEmpty() ->
-                                "${Money.inr(b.amount)} will count towards what ${person.name} owes again, " +
-                                    "and its part payments are removed."
-                            else -> "${Money.inr(b.amount)} will count towards what ${person.name} owes again."
+                            else -> "${Money.inr(b.amount)} will count towards " +
+                                (if (b.owedByMe) "what you owe ${person.name}" else "what ${person.name} owes") +
+                                (if (b.partPayments.isNotEmpty()) " again, and its part payments are removed." else " again.")
                         },
                     )
                     if (markPaid) {
@@ -334,7 +355,7 @@ private fun BorrowingCard(
             Column(Modifier.weight(1f)) {
                 Text(borrowing.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(
-                    "Borrowed ${Dates.day(borrowing.date)}",
+                    (if (borrowing.owedByMe) "You borrowed " else "Borrowed ") + Dates.day(borrowing.date),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -418,6 +439,7 @@ private fun BorrowingDialog(
     var amount by rememberSaveable { mutableStateOf(existing?.amount?.let(::amountText).orEmpty()) }
     var epochDay by rememberSaveable { mutableLongStateOf(existing?.epochDay ?: today.toEpochDay()) }
     var dueEpochDay by rememberSaveable { mutableStateOf(existing?.dueEpochDay) }
+    var owedByMe by rememberSaveable { mutableStateOf(existing?.owedByMe ?: false) }
     var paidNote by rememberSaveable { mutableStateOf(existing?.paidNote.orEmpty()) }
     var pickDate by rememberSaveable { mutableStateOf(false) }
     var pickDue by rememberSaveable { mutableStateOf(false) }
@@ -428,26 +450,43 @@ private fun BorrowingDialog(
 
     fun save() {
         if (value == null || cleanName.isEmpty()) return
+        // Editing changes only the form's fields: paid status, paid date and part payments are kept.
+        val base = existing ?: Borrowing(
+            id = UUID.randomUUID().toString(),
+            name = cleanName,
+            epochDay = epochDay,
+            amount = value,
+            createdAt = System.currentTimeMillis(),
+        )
         onSave(
-            Borrowing(
-                id = existing?.id ?: UUID.randomUUID().toString(),
+            base.copy(
                 name = cleanName,
                 epochDay = epochDay,
                 amount = value,
-                createdAt = existing?.createdAt ?: System.currentTimeMillis(),
                 dueEpochDay = dueEpochDay,
-                // Editing keeps it paid (or unpaid) as it was.
-                paidEpochDay = existing?.paidEpochDay,
-                paidNote = if (existing?.isPaid == true) paidNote.trim().ifEmpty { null } else null,
+                owedByMe = owedByMe,
+                paidNote = if (base.isPaid) paidNote.trim().ifEmpty { null } else null,
             ),
         )
     }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (existing == null) "Add other due" else "Edit other due") },
+        title = { Text(if (existing == null) "Add due" else "Edit due") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    SegmentedButton(
+                        selected = !owedByMe,
+                        onClick = { owedByMe = false },
+                        shape = SegmentedButtonDefaults.itemShape(0, 2),
+                    ) { Text("They owe me") }
+                    SegmentedButton(
+                        selected = owedByMe,
+                        onClick = { owedByMe = true },
+                        shape = SegmentedButtonDefaults.itemShape(1, 2),
+                    ) { Text("I owe them") }
+                }
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it.take(60) },

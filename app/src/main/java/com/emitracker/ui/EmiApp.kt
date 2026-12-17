@@ -27,10 +27,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -45,7 +42,6 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.emitracker.ui.about.AboutScreen
-import com.emitracker.ui.brand.LaunchIntro
 import com.emitracker.ui.detail.LoanDetailScreen
 import com.emitracker.ui.edit.EditLoanScreen
 import com.emitracker.ui.home.HomeScreen
@@ -92,8 +88,6 @@ fun EmiApp(vm: LoansViewModel = viewModel()) {
     // Tab screens leave room at the bottom for the tab bar drawn over them.
     val tabInsets = WindowInsets.safeDrawing.add(WindowInsets(bottom = TAB_BAR_HEIGHT))
     val today = remember { LocalDate.now() }
-    // The ifSite badge reveal plays once per app start (not on rotation or when coming back).
-    var showIntro by rememberSaveable { mutableStateOf(true) }
 
     Box(Modifier.fillMaxSize()) {
     NavHost(
@@ -257,7 +251,6 @@ fun EmiApp(vm: LoansViewModel = viewModel()) {
     ) {
         TabBar(currentRoute, onSelect = { nav.selectTab(it) })
     }
-    LaunchIntro(visible = showIntro, onFinished = { showIntro = false })
     }
 }
 

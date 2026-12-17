@@ -13,7 +13,10 @@ data class Person(
     val borrowings: List<Borrowing> = emptyList(),
 ) {
     /** What they still owe on their other dues, net of part payments. */
-    val borrowedTotal: Double get() = borrowings.sumOf { it.leftToPay }
+    val borrowedTotal: Double get() = borrowings.filterNot { it.owedByMe }.sumOf { it.leftToPay }
+
+    /** What you still owe them, net of part payments. */
+    val owedByMeTotal: Double get() = borrowings.filter { it.owedByMe }.sumOf { it.leftToPay }
 
     /** Every other due, paid or not. */
     val borrowingsTotal: Double get() = borrowings.sumOf { it.amount }
@@ -36,6 +39,8 @@ data class Borrowing(
     val paidNote: String? = null,
     /** Part payments towards it (kept as history once it is fully paid). */
     val partPayments: List<PartPayment> = emptyList(),
+    /** True when you owe it to the person; false (the default) when they owe it to you. */
+    val owedByMe: Boolean = false,
 ) {
     val date: LocalDate get() = LocalDate.ofEpochDay(epochDay)
     val dueDate: LocalDate? get() = dueEpochDay?.let(LocalDate::ofEpochDay)

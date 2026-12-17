@@ -171,6 +171,7 @@ internal fun LoanList(
     padding: PaddingValues,
     personNames: Map<String, String> = emptyMap(),
     borrowedTotal: Double? = null,
+    owedByMeTotal: Double = 0.0,
     monthDue: MonthDue? = null,
     moreItems: LazyListScope.() -> Unit = {},
 ) {
@@ -188,7 +189,7 @@ internal fun LoanList(
         ),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item(key = "summary", contentType = "summary") { SummaryCard(plans, today, borrowedTotal, monthDue) }
+        item(key = "summary", contentType = "summary") { SummaryCard(plans, today, borrowedTotal, monthDue, owedByMeTotal) }
         if (active.isNotEmpty()) {
             item(key = "active", contentType = "label") { SectionLabel("Active · ${active.size}", Modifier.animateItem()) }
             items(active, key = { it.first.loan.id }, contentType = { "loan" }) { (plan, progress) ->
@@ -232,9 +233,10 @@ private fun SummaryCard(
     today: LocalDate,
     borrowedTotal: Double? = null,
     monthDue: MonthDue? = null,
+    owedByMeTotal: Double = 0.0,
 ) {
     if (plans.isEmpty() && borrowedTotal != null) {
-        BorrowingsSummaryCard(borrowedTotal, monthDue)
+        BorrowingsSummaryCard(borrowedTotal, monthDue, owedByMeTotal)
         return
     }
     val summary = remember(plans, today) { MonthSummary.of(plans, today) }
@@ -324,13 +326,17 @@ private fun SummaryCard(
                     )
                 }
             }
+            if (owedByMeTotal > 0) {
+                Spacer(Modifier.height(12.dp))
+                OwedByMeRow(theyOwe = remaining + (borrowedTotal ?: 0.0), youOwe = owedByMeTotal)
+            }
         }
     }
 }
 
 /** The top card for someone with other dues (personal borrowings) but no loans. */
 @Composable
-private fun BorrowingsSummaryCard(borrowedTotal: Double, monthDue: MonthDue?) {
+private fun BorrowingsSummaryCard(borrowedTotal: Double, monthDue: MonthDue?, owedByMeTotal: Double) {
     Card(
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -348,11 +354,39 @@ private fun BorrowingsSummaryCard(borrowedTotal: Double, monthDue: MonthDue?) {
                 if (borrowedTotal > 0) "Still to pay, across the unpaid entries below" else "Nothing left to pay",
                 style = MaterialTheme.typography.bodySmall,
             )
+            if (owedByMeTotal > 0) {
+                Spacer(Modifier.height(12.dp))
+                OwedByMeRow(theyOwe = borrowedTotal, youOwe = owedByMeTotal)
+            }
             if (monthDue != null && monthDue.hasBorrowings) {
                 Spacer(Modifier.height(12.dp))
                 MonthTotalBox(monthDue)
             }
         }
+    }
+}
+
+/** What you owe the person, and the balance once it is set against what they owe you. */
+@Composable
+private fun OwedByMeRow(theyOwe: Double, youOwe: Double) {
+    val net = theyOwe - youOwe
+    Row {
+        Stat(
+            "You owe them",
+            Money.inr(youOwe, decimals = 0),
+            Modifier.weight(1f),
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+        )
+        Stat(
+            when {
+                net > 0.5 -> "Net, they owe you"
+                net < -0.5 -> "Net, you owe them"
+                else -> "Net"
+            },
+            if (kotlin.math.abs(net) < 0.5) "All square" else Money.inr(kotlin.math.abs(net), decimals = 0),
+            Modifier.weight(1f),
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+        )
     }
 }
 

@@ -20,8 +20,9 @@ android {
         // 1.2.0: mark other dues paid or unpaid. 1.3.0: optional comment when marking a payment paid.
         // 1.4.0: export and import all data. 1.5.0: part payments.
         // 1.5.1: plain "ifsite.in" text instead of the ifSite badge in footers and share images.
-        versionCode = 7
-        versionName = "1.5.1"
+        // 1.6.0: dues you owe to a person; no launch animation; new ifSite animation on About.
+        versionCode = 8
+        versionName = "1.6.0"
     }
 
     buildTypes {

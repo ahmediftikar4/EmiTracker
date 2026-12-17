@@ -10,7 +10,7 @@ object Brand {
     const val APP_NAME = "EMI Tracker"
     const val COMPANY = "ifSite"
     const val COMPANY_FULL = "ifSite Consulting"
-    const val TAGLINE = "Web & App Development for Modern Businesses"
+    const val TAGLINE = "Websites and apps, built to be used."
     const val ABOUT = "$APP_NAME is made by $COMPANY_FULL, a software development firm built for Indian " +
         "organizations and based in Assam, India. $COMPANY builds websites and apps that help organizations " +
         "attract customers, strengthen operations, and grow with confidence."
@@ -19,12 +19,6 @@ object Brand {
     const val DISPLAY_URL = "ifsite.in"
     const val EMAIL = "hello@ifsite.in"
 
-    /** Logo pill colour (ifsite.in `--primary`). */
-    val Lime = Color(0xFFCCFF00)
-
-    /** Logo text colour. */
-    val Slate = Color(0xFF364550)
-
-    /** Site background (ifsite.in `--background`). */
+    /** Dark background around the shared images. */
     val Obsidian = Color(0xFF0C0C0C)
 }

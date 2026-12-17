@@ -152,7 +152,7 @@ fun PeopleScreen(
                             else -> append(" Their ${plural(count, "loan")} stay in the app, just not attached to anyone.")
                         }
                         if (borrowed > 0) {
-                            append(" Their ${plural(borrowed, "other due")} (${Money.inr(person.borrowingsTotal)}) will be deleted.")
+                            append(" Their ${plural(borrowed, "due")} (${Money.inr(person.borrowingsTotal)}) will be deleted.")
                         }
                     },
                 )
@@ -186,7 +186,7 @@ private fun PersonCard(
             Column(Modifier.weight(1f)) {
                 Text(person.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    personSummary(loans.size, outstanding, person.borrowedTotal),
+                    personSummary(loans.size, outstanding, person.borrowedTotal, person.owedByMeTotal),
                     style = MaterialTheme.typography.bodySmall.merge(Numeric),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -203,11 +203,12 @@ private fun PersonCard(
     }
 }
 
-/** "2 loans · ₹50,000 outstanding · ₹3,000 other dues", leaving out whatever they don't have. */
-private fun personSummary(loans: Int, outstanding: Double, borrowed: Double): String {
+/** "2 loans · ₹50,000 outstanding · ₹3,000 other dues · you owe ₹500", leaving out whatever is zero. */
+private fun personSummary(loans: Int, outstanding: Double, borrowed: Double, owedByMe: Double): String {
     val parts = buildList {
         if (loans > 0) add("${plural(loans, "loan")} · ${Money.inr(outstanding, decimals = 0)} outstanding")
         if (borrowed > 0) add("${Money.inr(borrowed, decimals = 0)} other dues")
+        if (owedByMe > 0) add("you owe ${Money.inr(owedByMe, decimals = 0)}")
     }
     return parts.joinToString(" · ").ifEmpty { "Nothing attached yet" }
 }

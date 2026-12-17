@@ -35,6 +35,8 @@ data class MonthDue(
 fun monthDue(plans: List<LoanPlan>, borrowings: List<Borrowing>, today: LocalDate): MonthDue {
     val month = YearMonth.from(today)
     val start = month.atDay(1)
+    // Only what they owe you is theirs to pay; what you owe them is tracked separately.
+    val theirs = borrowings.filterNot { it.owedByMe }
     return MonthDue(
         month = month,
         emis = plans.flatMap { plan ->
@@ -43,10 +45,10 @@ fun monthDue(plans: List<LoanPlan>, borrowings: List<Borrowing>, today: LocalDat
         overdue = plans.flatMap { plan ->
             plan.installments.filter { it.dueDate.isBefore(start) && !plan.isPaid(it) }.map { plan to it }
         },
-        borrowings = borrowings
+        borrowings = theirs
             .filter { b -> b.dueDate?.let { YearMonth.from(it) == month } == true }
             .sortedWith(byDueDate),
-        overdueBorrowings = borrowings
+        overdueBorrowings = theirs
             .filter { b -> !b.isPaid && b.dueDate?.isBefore(start) == true }
             .sortedWith(byDueDate),
     )

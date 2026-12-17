@@ -3,11 +3,14 @@ Copyright 2026 ifSite Consulting
 
 This product is licensed under the Apache License, Version 2.0 (see LICENSE).
 
-This product bundles the Space Grotesk typeface (app/src/main/res/font/),
-Copyright 2020 The Space Grotesk Project Authors
-(https://github.com/floriankarsten/space-grotesk), licensed under the
-SIL Open Font License, Version 1.1. The license text is included at
-app/src/main/assets/licenses/SpaceGrotesk-OFL.txt.
+This product bundles two typefaces (app/src/main/res/font/), both licensed
+under the SIL Open Font License, Version 1.1:
+- Instrument Serif, Copyright 2022 The Instrument Serif Project Authors
+  (https://github.com/Instrument/instrument-serif); license text at
+  app/src/main/assets/licenses/InstrumentSerif-OFL.txt
+- Azeret Mono, Copyright 2021 The Azeret Project Authors
+  (https://github.com/displaay/azeret); license text at
+  app/src/main/assets/licenses/AzeretMono-OFL.txt
 
 "ifSite", "ifSite Consulting" and the ifSite logo are trademarks of
 ifSite Consulting. The Apache License does not grant permission to use them

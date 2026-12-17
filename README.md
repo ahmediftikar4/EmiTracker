@@ -71,6 +71,10 @@ data. Android 8.0 or newer.
   paid ones move to their own section and stop counting. The summary card adds the unpaid total, and
   when something is due this month a **To pay in October** box shows this month's EMIs + other dues,
   including unpaid ones from earlier months.
+- **Dues you owe**: when adding a due, choose **They owe me** or **I owe them**. What you owe a person
+  gets its own section on their page, with the same paid, part-payment and comment options, and the
+  top card shows **You owe them** and the **Net** balance. It never counts towards what they have to
+  pay or appears in their share image.
 - **Share a person's month** (share icon on a person's page or their card in People): their EMIs due
   this month, each with the full breakdown, the other dues due this month (name and amount), and the
   total of both. Caption: `Asha · October 2026 · ₹5,251.32 to pay`.
@@ -87,11 +91,9 @@ data. Android 8.0 or newer.
   shows what will change first, then replaces loans and people with the same ID or name and adds the
   rest; anything not in the file is kept. The data as it was before each import is kept in the app's
   private files (`backups/before-import.json`).
-- **About screen** (ⓘ on the home screen): app version, the ifSite logo film (tap to replay), who
+- **About screen** (ⓘ on the home screen): app version, the ifSite signature animation (tap to replay), who
   makes it (ifSite Consulting, with links to ifsite.in and hello@ifsite.in), and how your data is stored.
-- **Animated logo**: the ifSite badge reveal plays when the app starts (tap to skip). It is drawn
-  natively (`ui/brand/IfSiteFilm.kt`) from the ifSite logo film, and shows the finished logo straight
-  away when Android's "Remove animations" setting is on.
+- **Opens straight to your loans**, with no launch animation.
 - **App icon**: a ring of 12 monthly EMIs, most of them paid, around a rupee sign. It is an adaptive
   icon with a monochrome layer for themed icons.
 - **Loans that started in the past**: when saving one, the app asks whether the EMIs already due were paid.
@@ -161,11 +163,11 @@ app/src/main/java/com/emitracker/
   ui/share/    Share images (EmiShareCard, LoanSummaryCard, PersonShareCard), the 9:16 frame, captions and
                "Total due now" logic, and the share screen
   ui/about/    About screen and the Backup card (export/import)
-  ui/brand/    The ifSite logo film (IfSiteFilm) and the launch intro
+  ui/brand/    The ifSite signature animation (IfSiteFilm) on the About screen
   ui/components/  Shared pieces: amount rows, paid/unpaid dialogs, the "Made by ifsite.in" footer
   ui/Brand.kt  App and maker details (name, links, colours) used across the app
-app/src/main/res/font/  Space Grotesk (Bold, Medium) for the ifSite logo film; licensed under the SIL Open
-                        Font License 1.1, see app/src/main/assets/licenses/SpaceGrotesk-OFL.txt
+app/src/main/res/font/  Instrument Serif and Azeret Mono (the ifsite.in typefaces) for the About screen's
+                        animation; SIL Open Font License 1.1, see app/src/main/assets/licenses/
 app/src/test/  Unit tests for the calculator, paid/overdue tracking, part payments, people and other dues,
                backup import, formatting, form validation and share captions
 ```
@@ -188,8 +190,8 @@ distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, e
 implied. See the License for the specific language governing permissions and limitations under the
 License.
 
-The bundled Space Grotesk typeface is licensed separately under the SIL Open Font License 1.1; see
-[NOTICE](NOTICE) and `app/src/main/assets/licenses/SpaceGrotesk-OFL.txt`.
+The bundled Instrument Serif and Azeret Mono typefaces are licensed separately under the SIL Open
+Font License 1.1; see [NOTICE](NOTICE) and `app/src/main/assets/licenses/`.
 
 ### Trademarks
 
